@@ -66,10 +66,13 @@ app.use(
 // ==========================================
 // CORS
 // ==========================================
-
+app.set("trust proxy", 1);
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
+  ...(process.env.FRONTEND_URL
+    ? process.env.FRONTEND_URL.split(",").map((url) => url.trim())
+    : []),
 ];
 
 app.use(
