@@ -14,8 +14,9 @@ export const getDashboardStats = async (
     const [
       totalProducts,
       totalCustomers,
-      totalOrders,
       salesResult,
+      orderStatusCounts,
+      recentOrders,
     ] = await Promise.all([
       prisma.product.count(),
 
@@ -25,15 +26,55 @@ export const getDashboardStats = async (
         },
       }),
 
-      prisma.order.count(),
-
       prisma.order.aggregate({
         _sum: {
           totalAmount: true,
         },
         where: {
-          status: {
-            not: "CANCELLED",
+          status: "DELIVERED",
+        },
+      }),
+
+      prisma.order.groupBy({
+        by: ["status"],
+        _count: {
+          id: true,
+        },
+      }),
+
+      prisma.order.findMany({
+        take: 10,
+
+        orderBy: {
+          createdAt: "desc",
+        },
+
+        select: {
+          id: true,
+          totalAmount: true,
+          status: true,
+          createdAt: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+
+          items: {
+            select: {
+              id: true,
+              quantity: true,
+              price: true,
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  image: true,
+                },
+              },
+            },
           },
         },
       }),
@@ -42,14 +83,6 @@ export const getDashboardStats = async (
     // =========================
     // ORDER STATUS
     // =========================
-
-    const orderStatusCounts =
-      await prisma.order.groupBy({
-        by: ["status"],
-        _count: {
-          id: true,
-        },
-      });
 
     const statusSummary = {
       PENDING: 0,
@@ -65,40 +98,10 @@ export const getDashboardStats = async (
         item._count.id;
     });
 
-    // =========================
-    // RECENT ORDERS
-    // =========================
-
-    const recentOrders =
-      await prisma.order.findMany({
-        take: 10,
-
-        orderBy: {
-          createdAt: "desc",
-        },
-
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-
-          items: {
-            include: {
-              product: {
-                select: {
-                  id: true,
-                  name: true,
-                  image: true,
-                },
-              },
-            },
-          },
-        },
-      });
+    const totalOrders = orderStatusCounts.reduce(
+      (total, item) => total + item._count.id,
+      0,
+    );
 
     // =========================
     // RESPONSE

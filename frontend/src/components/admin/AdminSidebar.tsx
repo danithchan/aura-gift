@@ -27,7 +27,7 @@ const AdminSidebar = ({
 }: AdminSidebarProps) => {
   const navigate = useNavigate();
 
-  const { logoutUser } = useAuth();
+  const { logoutAdmin } = useAuth();
 
   const menuItems = [
     {
@@ -72,7 +72,7 @@ const AdminSidebar = ({
   // ==========================================
 
   const handleLogout = () => {
-    logoutUser();
+    logoutAdmin();
 
     onClose();
 
@@ -88,15 +88,15 @@ const AdminSidebar = ({
       {isOpen && (
         <div
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/20 lg:hidden"
+          className="fixed inset-0 z-40 bg-espresso/20 lg:hidden"
         />
       )}
 
       <aside
         className={`
           fixed left-0 top-0 z-50 h-screen w-72
-          border-r border-black/10
-          bg-[#fffdfb]
+          border-r border-line
+          bg-cream
           transition-transform duration-300
           lg:translate-x-0
           ${isOpen ? "translate-x-0" : "-translate-x-full"}
@@ -104,20 +104,20 @@ const AdminSidebar = ({
       >
         {/* Brand */}
 
-        <div className="flex h-20 items-center justify-between border-b border-black/10 px-6">
+        <div className="flex h-20 items-center justify-between border-b border-line px-6">
           <div>
-            <h1 className="font-serif text-2xl tracking-wide text-black">
+            <h1 className="font-serif text-2xl tracking-wide text-espresso">
               CHIRO
             </h1>
 
-            <p className="mt-0.5 text-[10px] uppercase tracking-[0.25em] text-gray-400">
+            <p className="mt-0.5 text-[10px] uppercase tracking-[0.25em] text-muted">
               Admin Panel
             </p>
           </div>
 
           <button
             onClick={onClose}
-            className="rounded-full p-2 text-gray-500 transition hover:bg-pink-50 hover:text-black lg:hidden"
+            className="rounded-full p-2 text-muted transition hover:bg-winter hover:text-espresso lg:hidden"
           >
             <X size={20} />
           </button>
@@ -127,7 +127,7 @@ const AdminSidebar = ({
 
         <div className="flex h-[calc(100vh-5rem)] flex-col px-4 py-6">
           <nav className="space-y-1">
-            <p className="mb-3 px-3 text-[10px] font-medium uppercase tracking-[0.2em] text-gray-400">
+            <p className="mb-3 px-3 text-[10px] font-medium uppercase tracking-[0.2em] text-muted">
               Main Menu
             </p>
 
@@ -146,8 +146,8 @@ const AdminSidebar = ({
                     text-sm transition-all duration-200
                     ${
                       isActive
-                        ? "bg-pink-100 text-black"
-                        : "text-gray-600 hover:bg-pink-50 hover:text-black"
+                        ? "bg-winter text-espresso"
+                        : "text-muted hover:bg-winter/60 hover:text-espresso"
                     }
                     `
                   }
@@ -173,7 +173,7 @@ const AdminSidebar = ({
 
           {/* Bottom */}
 
-          <div className="mt-auto space-y-1 border-t border-black/10 pt-4">
+          <div className="mt-auto space-y-1 border-t border-line pt-4">
             <NavLink
               to="/admin/settings"
               onClick={onClose}
@@ -183,8 +183,8 @@ const AdminSidebar = ({
                 text-sm transition
                 ${
                   isActive
-                    ? "bg-pink-100 text-black"
-                    : "text-gray-600 hover:bg-pink-50 hover:text-black"
+                    ? "bg-winter text-espresso"
+                    : "text-muted hover:bg-winter/60 hover:text-espresso"
                 }
                 `
               }
@@ -203,8 +203,8 @@ const AdminSidebar = ({
               onClick={handleLogout}
               className="
                 flex w-full items-center gap-3 rounded-xl
-                px-4 py-3 text-sm text-gray-600
-                transition hover:bg-pink-50 hover:text-black
+                px-4 py-3 text-sm text-muted
+                transition hover:bg-winter/60 hover:text-espresso
               "
             >
               <LogOut size={18} />

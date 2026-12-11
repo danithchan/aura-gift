@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import axios from "axios";
 import {
   ArrowLeft,
   Minus,
@@ -7,75 +8,48 @@ import {
   Trash2,
   Tag,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import {
-  getCart,
   updateCartItem,
   removeCartItem,
   clearCart,
 } from "../api/cart.api";
+import { useToast } from "../context/ToastContext";
+import { useCart, type CartData } from "../context/CartContext";
+import {
+  FREE_SHIPPING_THRESHOLD,
+  SHIPPING_FEES,
+} from "../utils/shipping";
+const isAuthError = (error: unknown) =>
+  axios.isAxiosError(error) &&
+  (error.response?.status === 401 || error.response?.status === 403);
 
-import { useCart } from "../context/CartContext";
+const getApiErrorMessage = (error: unknown, fallback: string) => {
+  if (!axios.isAxiosError<{ message?: string }>(error)) {
+    return fallback;
+  }
 
-interface CartProduct {
-  id: number;
-  name: string;
-  price: number | string;
-  stock: number;
-  image?: string | null;
-  category?: {
-    id: number;
-    name: string;
-  } | null;
-}
+  return error.response?.data?.message || fallback;
+};
 
-interface Promotion {
-  id: number;
-  title: string;
-  discount?: string | null;
-  discountPercent?: number;
-  image?: string | null;
-}
-
-interface CartItem {
-  id: number;
-  cartId: number;
-  productId: number;
-  quantity: number;
-
-  product: CartProduct;
-
-  originalPrice?: number;
-  discountedPrice?: number;
-  itemOriginalTotal?: number;
-  itemTotal?: number;
-
-  promotion?: Promotion | null;
-}
-
-interface Cart {
-  id: number | null;
-  userId: number;
-
-  items: CartItem[];
-
-  originalSubtotal?: number;
-  subtotal?: number;
-  discountAmount?: number;
-  total?: number;
-}
+const clearCustomerSession = () => {
+  localStorage.removeItem("customer_token");
+  localStorage.removeItem("customer_user");
+};
 
 function Cart() {
   const navigate = useNavigate();
 
-  const { refreshCart } = useCart();
+  const { ensureCartLoaded, refreshCart } = useCart();
 
-  const [cart, setCart] = useState<Cart | null>(null);
+  const [cart, setCart] = useState<CartData | null>(null);
 
   const [loading, setLoading] = useState(true);
-
+  const [loadError, setLoadError] = useState<string | null>(null);
+const { showToast } = useToast();
   const [updatingProductId, setUpdatingProductId] =
     useState<number | null>(null);
 
@@ -84,35 +58,52 @@ function Cart() {
 
   const [clearing, setClearing] = useState(false);
 
-  const loadCart = async () => {
+  const handleCartLoadError = useCallback((error: unknown) => {
+    console.error("❌ Failed to load cart:", error);
+
+    if (isAuthError(error)) {
+      clearCustomerSession();
+      navigate("/login");
+      return;
+    }
+
+    setCart(null);
+    setLoadError(
+      getApiErrorMessage(error, "Failed to load your cart. Please try again.")
+    );
+  }, [navigate]);
+
+  const loadCart = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
-      setLoading(true);
-
-      const data = await getCart();
-
-      console.log("🛒 Cart:", data);
-
-      setCart(data);
-    } catch (error: any) {
-      console.error(
-        "❌ Failed to load cart:",
-        error
-      );
-
-      if (
-        error?.response?.status === 401 ||
-        error?.response?.status === 403
-      ) {
-        localStorage.removeItem("token");
-        navigate("/login");
-        return;
+      const data = await ensureCartLoaded(true);
+      if (data) {
+        setCart(data);
       }
-
-      setCart(null);
+    } catch (error: unknown) {
+      handleCartLoadError(error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [ensureCartLoaded, handleCartLoadError]);
+
+  const refreshCartPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+
+    try {
+      const data = await refreshCart();
+
+      if (data) {
+        setCart(data);
+      } else {
+        await loadCart();
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [loadCart, refreshCart]);
 
   useEffect(() => {
     const token =
@@ -123,8 +114,33 @@ function Cart() {
       return;
     }
 
-    loadCart();
-  }, []);
+    let active = true;
+
+    setLoading(true);
+    setLoadError(null);
+
+    ensureCartLoaded(true)
+      .then((data) => {
+        if (active && data) {
+          setCart(data);
+          setLoadError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          handleCartLoadError(error);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [ensureCartLoaded, handleCartLoadError, navigate]);
 
   const items = cart?.items || [];
 
@@ -161,14 +177,13 @@ function Cart() {
       return;
     }
 
-    if (quantity > stock) {
-      alert(
-        `Only ${stock} item${
-          stock > 1 ? "s" : ""
-        } available in stock.`
-      );
-      return;
-    }
+  if (quantity > stock) {
+  showToast(
+    `Only ${stock} item${stock > 1 ? "s" : ""} available in stock.`,
+    "error"
+  );
+  return;
+}
 
     try {
       setUpdatingProductId(productId);
@@ -178,28 +193,20 @@ function Cart() {
         quantity
       );
 
-      await refreshCart();
-
-      await loadCart();
-    } catch (error: any) {
+      await refreshCartPage();
+    } catch (error: unknown) {
       console.error(
         "❌ Failed to update cart:",
         error
       );
 
-      if (
-        error?.response?.status === 401 ||
-        error?.response?.status === 403
-      ) {
-        localStorage.removeItem("token");
+      if (isAuthError(error)) {
+        clearCustomerSession();
         navigate("/login");
         return;
       }
 
-      alert(
-        error?.response?.data?.message ||
-          "Failed to update cart."
-      );
+      showToast(getApiErrorMessage(error, "Failed to update cart."), "error");
     } finally {
       setUpdatingProductId(null);
     }
@@ -213,27 +220,21 @@ function Cart() {
 
       await removeCartItem(productId);
 
-      await refreshCart();
-
-      await loadCart();
-    } catch (error: any) {
+      await refreshCartPage();
+    } catch (error: unknown) {
       console.error(
         "❌ Failed to remove cart item:",
         error
       );
 
-      if (
-        error?.response?.status === 401 ||
-        error?.response?.status === 403
-      ) {
-        localStorage.removeItem("token");
+      if (isAuthError(error)) {
+        clearCustomerSession();
         navigate("/login");
         return;
       }
 
       alert(
-        error?.response?.data?.message ||
-          "Failed to remove item."
+        getApiErrorMessage(error, "Failed to remove item.")
       );
     } finally {
       setRemovingProductId(null);
@@ -258,27 +259,21 @@ function Cart() {
 
       await clearCart();
 
-      await refreshCart();
-
-      await loadCart();
-    } catch (error: any) {
+      await refreshCartPage();
+    } catch (error: unknown) {
       console.error(
         "❌ Failed to clear cart:",
         error
       );
 
-      if (
-        error?.response?.status === 401 ||
-        error?.response?.status === 403
-      ) {
-        localStorage.removeItem("token");
+      if (isAuthError(error)) {
+        clearCustomerSession();
         navigate("/login");
         return;
       }
 
       alert(
-        error?.response?.data?.message ||
-          "Failed to clear cart."
+        getApiErrorMessage(error, "Failed to clear cart.")
       );
     } finally {
       setClearing(false);
@@ -287,10 +282,10 @@ function Cart() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#f7f5f2] px-5 py-20 sm:px-8 lg:px-10">
+      <main className="min-h-screen bg-cream px-5 py-20 text-espresso sm:px-8 lg:px-10">
         <div className="mx-auto max-w-7xl">
           <div className="flex min-h-[50vh] items-center justify-center">
-            <div className="flex items-center gap-3 text-black/50">
+            <div className="flex items-center gap-3 text-muted">
               <Loader2
                 size={20}
                 className="animate-spin"
@@ -306,9 +301,41 @@ function Cart() {
     );
   }
 
+  if (loadError) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-cream px-5 py-16 sm:px-8 lg:px-10">
+        <div className="max-w-md text-center">
+          <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-line bg-white">
+            <ShoppingBag
+              size={30}
+              strokeWidth={1.3}
+              className="text-muted"
+            />
+          </div>
+
+          <h1 className="font-serif text-3xl text-espresso">
+            Unable to load your cart
+          </h1>
+          <p role="alert" className="mt-3 text-sm leading-6 text-muted">
+            {loadError}
+          </p>
+
+          <button
+            type="button"
+            onClick={loadCart}
+            className="mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-medium text-cream transition hover:bg-winter hover:text-espresso"
+          >
+            <RefreshCw size={16} />
+            Try again
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   if (items.length === 0) {
     return (
-      <main className="min-h-screen bg-[#f7f5f2] px-5 py-16 sm:px-8 lg:px-10">
+      <main className="min-h-screen bg-cream px-5 py-16 sm:px-8 lg:px-10">
         <div className="mx-auto max-w-7xl">
           <div className="mb-10">
             <Link
@@ -322,7 +349,7 @@ function Cart() {
 
           <div className="flex min-h-[55vh] items-center justify-center">
             <div className="max-w-md text-center">
-              <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-sm">
+              <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-white/70 shadow-sm">
                 <ShoppingBag
                   size={30}
                   strokeWidth={1.3}
@@ -350,7 +377,7 @@ function Cart() {
 
               <Link
                 to="/"
-                className="mt-8 inline-flex items-center gap-2 rounded-full bg-black px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white transition-all duration-300 hover:bg-black/80 hover:shadow-lg"
+                className="mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white transition-all duration-300 hover:bg-black/80 hover:shadow-lg"
               >
                 Start Shopping
                 <ArrowLeft
@@ -366,7 +393,7 @@ function Cart() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f5f2] px-5 py-12 sm:px-8 sm:py-16 lg:px-10 lg:py-20">
+    <main className="min-h-screen bg-cream px-5 py-12 sm:px-8 sm:py-16 lg:px-10 lg:py-20">
       <div className="mx-auto max-w-7xl">
         {/* Header */}
         <div className="mb-10 flex flex-col gap-5 sm:mb-12 sm:flex-row sm:items-end sm:justify-between">
@@ -468,7 +495,7 @@ function Cart() {
               return (
                 <article
                   key={item.id}
-                  className="overflow-hidden rounded-3xl border border-black/5 bg-white"
+                  className="overflow-hidden rounded-3xl border border-black/5 bg-white/70"
                 >
                   <div className="flex gap-4 p-4 sm:gap-6 sm:p-6">
                     {/* Product Image */}
@@ -496,7 +523,7 @@ function Cart() {
                         item.promotion
                           ?.discount && (
                           <div className="absolute left-2 top-2">
-                            <span className="inline-flex bg-black px-2 py-1 text-[7px] font-semibold uppercase tracking-[0.08em] text-white">
+                            <span className="inline-flex bg-winter px-2 py-1 text-[7px] font-semibold uppercase tracking-[0.08em] text-black">
                               {
                                 item
                                   .promotion
@@ -594,7 +621,7 @@ function Cart() {
                               )}
                             </span>
 
-                            <span className="rounded-full bg-black px-2 py-1 text-[7px] font-semibold uppercase tracking-widest text-white">
+                            <span className="rounded-full bg-winter px-2 py-1 text-[7px] font-semibold uppercase tracking-widest text-espresso">
                               {
                                 item
                                   .promotion
@@ -712,14 +739,11 @@ function Cart() {
 
           {/* Order Summary */}
           <aside className="lg:sticky lg:top-28">
-            <div className="overflow-hidden rounded-3xl bg-black text-white">
+            <div className="overflow-hidden rounded-3xl bg-espresso text-white">
               <div className="p-6 sm:p-7">
-                <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.24em] text-white/40">
-                  Order Summary
-                </p>
-
+             
                 <h2 className="font-serif text-2xl tracking-[-0.02em]">
-                  Your total
+                 Order summary
                 </h2>
 
                 <div className="mt-7 space-y-4">
@@ -763,14 +787,16 @@ function Cart() {
                       Shipping
                     </span>
 
-                    <span>Free</span>
+                                       <span className="text-white/60">
+                      Calculated at checkout
+                    </span>
                   </div>
 
                   {/* Divider */}
                   <div className="border-t border-white/10 pt-5">
                     <div className="flex items-end justify-between gap-4">
                       <span className="text-sm font-medium">
-                        Total
+                        Total :
                       </span>
 
                       <span className="font-serif text-3xl">
@@ -822,7 +848,7 @@ function Cart() {
             </div>
 
             {/* Free Delivery Note */}
-            <div className="mt-4 rounded-3xl border border-black/5 bg-white p-5">
+            <div className="mt-4 rounded-3xl border border-black/5 bg-white/70 p-5">
               <div className="flex items-start gap-3">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f1eeea]">
                   <ShoppingBag
@@ -838,8 +864,11 @@ function Cart() {
                   </p>
 
                   <p className="mt-1 text-[10px] leading-5 text-black/40">
-                    Enjoy free delivery on
-                    orders over $50.
+                                       Free delivery on orders of $
+                    {FREE_SHIPPING_THRESHOLD} or
+                    more. Otherwise ${SHIPPING_FEES.PHNOM_PENH.toFixed(2)} in
+                    Phnom Penh and ${SHIPPING_FEES.PROVINCE.toFixed(2)} to the
+                    provinces.
                   </p>
                 </div>
               </div>

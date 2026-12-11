@@ -1,42 +1,48 @@
+import { lazy, Suspense } from "react";
 import {
   BrowserRouter,
   Routes,
   Route,
 } from "react-router-dom";
 
-import Home from "./pages/Home";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import Cart from "./pages/Cart";
-import Checkout from "./pages/Checkout";
-import MyOrders from "./pages/MyOrders";
-import ProductDetails from "./pages/ProductDetails";
-import Profile from "./pages/Profile";
+const Home = lazy(() => import("./pages/Home"));
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const Cart = lazy(() => import("./pages/Cart"));
+const Checkout = lazy(() => import("./pages/Checkout"));
+const MyOrders = lazy(() => import("./pages/MyOrders"));
+const ProductDetails = lazy(() => import("./pages/ProductDetails"));
+const Profile = lazy(() => import("./pages/Profile"));
+const AdminOrders = lazy(() => import("./pages/admin/Orders"));
+const Promotions = lazy(() => import("./pages/admin/Promotions"));
+const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
+const Dashboard = lazy(() => import("./pages/admin/Dashboard"));
+const OrderDetails = lazy(() => import("./pages/OrderDetails"));
+const Products = lazy(() => import("./pages/admin/Products"));
+const Categories = lazy(() => import("./pages/admin/Categories"));
+const Users = lazy(() => import("./pages/admin/Users"));
+const Settings = lazy(() => import("./pages/admin/Settings"));
+const HeroImages = lazy(() => import("./pages/admin/HeroImages"));
+const Favorites = lazy(() => import("./pages/Favorites"));
+const AdminLogin = lazy(() => import("./pages/AdminLogin"));
+const PromotionsPage = lazy(() => import("./pages/Promotions"));
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminProtectedRoute from "./components/AdminProtectedRoute";
 
-import AdminOrders from "./pages/admin/Orders";
-
-import { AuthProvider } from "./context/AuthContext";
-import { CartProvider } from "./context/CartContext";
-
-import Promotions from "./pages/admin/Promotions";
-import AdminLayout from "./components/admin/AdminLayout";
-import Dashboard from "./pages/admin/Dashboard";
-import OrderDetails from "./pages/OrderDetails";
-import Products from "./pages/admin/Products";
-import Categories from "./pages/admin/Categories";
-import Users from "./pages/admin/Users";
-import Settings from "./pages/admin/Settings";
-import HeroImages from "./pages/admin/HeroImages";
-import Favorites from "./pages/Favorites";
-import AdminLogin from "./pages/AdminLogin";
 function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <CartProvider>
+      <Suspense
+        fallback={
+          <div
+            className="flex min-h-screen items-center justify-center bg-cream text-muted"
+            role="status"
+          >
+            Loading page...
+          </div>
+        }
+      >
           <Routes>
 
             {/* ==================== */}
@@ -62,7 +68,7 @@ function App() {
               path="/products/:id"
               element={<ProductDetails />}
             />
-            <Route path="/favorites" element={<Favorites />} />
+                                 <Route path="/promotions" element={<PromotionsPage />} />
             {/* ==================== */}
             {/* Protected Customer    */}
             {/* ==================== */}
@@ -70,6 +76,7 @@ function App() {
             <Route
               element={<ProtectedRoute />}
             >
+                 <Route path="/favorites" element={<Favorites />} />
               <Route
                 path="/profile"
                 element={<Profile />}
@@ -155,8 +162,7 @@ function App() {
               </Route>
             </Route>
           </Routes>
-        </CartProvider>
-      </AuthProvider>
+      </Suspense>
     </BrowserRouter>
   );
 }

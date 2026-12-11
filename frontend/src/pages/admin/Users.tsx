@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   Eye,
@@ -12,15 +12,36 @@ import {
   Users as UsersIcon,
   X,
 } from "lucide-react";
-
+import { useToast } from "../../context/ToastContext";
 import {
   getUsers,
   getUserById,
   type User,
 } from "../../api/user.api";
+import type { PaginationMetadata } from "../../api/pagination";
+import { PaginationControls } from "../../components/PaginationControls";
+import { useVisibilityPolling } from "../../hooks/useVisibilityPolling";
+
+const USERS_PAGE_SIZE = 20;
 
 function Users() {
+  const { showToast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
+  const [page, setPage] = useState(1);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [pagination, setPagination] =
+    useState<PaginationMetadata>({
+      page: 1,
+      pageSize: USERS_PAGE_SIZE,
+      totalRecords: 0,
+      totalPages: 0,
+    });
+  const [summary, setSummary] = useState({
+    totalUsers: 0,
+    adminUsers: 0,
+    customerUsers: 0,
+    totalOrders: 0,
+  });
 
   const [loading, setLoading] = useState(true);
 
@@ -37,88 +58,50 @@ function Users() {
   // ==========================================
 
   useEffect(() => {
-    let isMounted = true;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 250);
 
-    const loadUsers = async () => {
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const loadUsers = useCallback(async (signal: AbortSignal) => {
       try {
-        const data = await getUsers();
+        const result = await getUsers(signal, {
+          page,
+          pageSize: USERS_PAGE_SIZE,
+          search: debouncedSearch,
+        });
 
-        if (isMounted) {
-          setUsers(data);
+        if (signal.aborted) return;
+        setUsers(result.data);
+        setPagination(result.pagination);
+        setSummary(result.summary);
+        if (result.pagination.page !== page) {
+          setPage(result.pagination.page);
         }
       } catch (error) {
+        if (signal.aborted) return;
+
         console.error(
           "Failed to load users:",
           error
         );
       } finally {
-        if (isMounted) {
+        if (!signal.aborted) {
           setLoading(false);
         }
       }
-    };
+  }, [debouncedSearch, page]);
 
-    // Load immediately
-    loadUsers();
-
-    // Auto refresh every 5 seconds
-    const interval = window.setInterval(() => {
-      loadUsers();
-    }, 5000);
-
-    return () => {
-      isMounted = false;
-      window.clearInterval(interval);
-    };
-  }, []);
+  useVisibilityPolling(loadUsers, 60_000);
 
   // ==========================================
   // SEARCH
   // ==========================================
 
-  const filteredUsers = useMemo(() => {
-    const keyword = search
-      .trim()
-      .toLowerCase();
-
-    if (!keyword) {
-      return users;
-    }
-
-    return users.filter((user) => {
-      return (
-        user.name
-          ?.toLowerCase()
-          .includes(keyword) ||
-        user.email
-          ?.toLowerCase()
-          .includes(keyword) ||
-        user.phone
-          ?.toLowerCase()
-          .includes(keyword)
-      );
-    });
-  }, [users, search]);
-
-  // ==========================================
-  // STATS
-  // ==========================================
-
-  const totalUsers = users.length;
-
-  const adminUsers = users.filter(
-    (user) => user.role === "ADMIN"
-  ).length;
-
-  const customerUsers = users.filter(
-    (user) => user.role === "USER"
-  ).length;
-
-  const totalOrders = users.reduce(
-    (total, user) =>
-      total + (user._count?.orders ?? 0),
-    0
-  );
+  const filteredUsers = users;
 
   // ==========================================
   // VIEW USER
@@ -141,9 +124,7 @@ function Users() {
         error
       );
 
-      alert(
-        "Failed to load user details."
-      );
+     showToast("Failed to load user details.", "error");
     } finally {
       setViewLoading(false);
     }
@@ -178,7 +159,7 @@ function Users() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
 
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.25em] text-black/40">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.25em] text-espresso/40">
             Administration
           </p>
 
@@ -186,7 +167,7 @@ function Users() {
             Users
           </h1>
 
-          <p className="mt-2 text-sm text-black/45">
+          <p className="mt-2 text-sm text-espresso/45">
             Manage customers and user accounts.
           </p>
         </div>
@@ -198,7 +179,7 @@ function Users() {
           <Search
             size={16}
             strokeWidth={1.5}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-black/35"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-espresso/35"
           />
 
           <input
@@ -208,7 +189,7 @@ function Users() {
               setSearch(event.target.value)
             }
             placeholder="Search users..."
-            className="h-11 w-full rounded-xl border border-black/10 bg-white pl-10 pr-4 text-sm outline-none transition focus:border-black/30"
+            className="h-11 w-full rounded-xl border border-line/10 bg-cream pl-10 pr-4 text-sm outline-none transition focus:border-line/30"
           />
 
         </div>
@@ -223,21 +204,21 @@ function Users() {
 
         {/* Total Users */}
 
-        <div className="rounded-2xl border border-black/8 bg-white p-4 sm:p-5">
+        <div className="rounded-2xl border border-line/10 bg-cream p-4 sm:p-5">
 
           <div className="flex items-center justify-between">
 
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/35">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-espresso/35">
                 Total Users
               </p>
 
               <p className="mt-2 text-2xl font-semibold tracking-tight">
-                {totalUsers}
+                {summary.totalUsers}
               </p>
             </div>
 
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black text-white">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-espresso text-cream">
               <UsersIcon
                 size={18}
                 strokeWidth={1.5}
@@ -250,21 +231,21 @@ function Users() {
 
         {/* Customers */}
 
-        <div className="rounded-2xl border border-black/8 bg-white p-4 sm:p-5">
+        <div className="rounded-2xl border border-line/10 bg-cream p-4 sm:p-5">
 
           <div className="flex items-center justify-between">
 
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/35">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-espresso/35">
                 Customers
               </p>
 
               <p className="mt-2 text-2xl font-semibold tracking-tight">
-                {customerUsers}
+                {summary.customerUsers}
               </p>
             </div>
 
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/5 text-black">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-espresso/5 text-espresso">
               <UserIcon
                 size={18}
                 strokeWidth={1.5}
@@ -277,21 +258,21 @@ function Users() {
 
         {/* Admins */}
 
-        <div className="rounded-2xl border border-black/8 bg-white p-4 sm:p-5">
+        <div className="rounded-2xl border border-line/10 bg-cream p-4 sm:p-5">
 
           <div className="flex items-center justify-between">
 
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/35">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-espresso/35">
                 Admins
               </p>
 
               <p className="mt-2 text-2xl font-semibold tracking-tight">
-                {adminUsers}
+                {summary.adminUsers}
               </p>
             </div>
 
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/5 text-black">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-espresso/5 text-espresso">
               <Shield
                 size={18}
                 strokeWidth={1.5}
@@ -304,21 +285,21 @@ function Users() {
 
         {/* Orders */}
 
-        <div className="rounded-2xl border border-black/8 bg-white p-4 sm:p-5">
+        <div className="rounded-2xl border border-line/10 bg-cream p-4 sm:p-5">
 
           <div className="flex items-center justify-between">
 
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/35">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-espresso/35">
                 Total Orders
               </p>
 
               <p className="mt-2 text-2xl font-semibold tracking-tight">
-                {totalOrders}
+                {summary.totalOrders}
               </p>
             </div>
 
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/5 text-black">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-espresso/5 text-espresso">
               <ShoppingBag
                 size={18}
                 strokeWidth={1.5}
@@ -335,7 +316,7 @@ function Users() {
           USERS TABLE
       ======================================== */}
 
-      <div className="overflow-hidden rounded-2xl border border-black/8 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line/10 bg-cream">
 
         {/* Desktop */}
 
@@ -344,29 +325,29 @@ function Users() {
           <table className="w-full min-w-200">
 
             <thead>
-              <tr className="border-b border-black/8 bg-[#faf9f7]">
+              <tr className="border-b border-line/10 bg-cream-deep">
 
-                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                   User
                 </th>
 
-                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                   Contact
                 </th>
 
-                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                   Role
                 </th>
 
-                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                   Orders
                 </th>
 
-                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                <th className="px-5 py-4 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                   Joined
                 </th>
 
-                <th className="px-5 py-4 text-right text-[9px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                <th className="px-5 py-4 text-right text-[9px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                   Action
                 </th>
 
@@ -383,14 +364,14 @@ function Users() {
 
                   <tr
                     key={index}
-                    className="border-b border-black/5"
+                    className="border-b border-line/5"
                   >
 
                     <td
                       colSpan={6}
                       className="px-5 py-5"
                     >
-                      <div className="h-5 w-full animate-pulse rounded bg-black/5" />
+                      <div className="h-5 w-full animate-pulse rounded bg-espresso/5" />
                     </td>
 
                   </tr>
@@ -409,10 +390,10 @@ function Users() {
                     <UsersIcon
                       size={28}
                       strokeWidth={1.2}
-                      className="mx-auto text-black/20"
+                      className="mx-auto text-espresso/20"
                     />
 
-                    <p className="mt-3 text-sm text-black/45">
+                    <p className="mt-3 text-sm text-espresso/45">
                       No users found.
                     </p>
 
@@ -426,7 +407,7 @@ function Users() {
 
                   <tr
                     key={user.id}
-                    className="border-b border-black/5 transition-colors last:border-0 hover:bg-black/1.5"
+                    className="border-b border-line/5 transition-colors last:border-0 hover:bg-espresso/1.5"
                   >
 
                     {/* User */}
@@ -435,7 +416,7 @@ function Users() {
 
                       <div className="flex items-center gap-3">
 
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black text-sm font-medium text-white">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-espresso text-sm font-medium text-cream">
                           {user.name
                             ?.charAt(0)
                             .toUpperCase()}
@@ -447,7 +428,7 @@ function Users() {
                             {user.name}
                           </p>
 
-                          <p className="mt-0.5 text-[10px] text-black/35">
+                          <p className="mt-0.5 text-[10px] text-espresso/35">
                             ID #{user.id}
                           </p>
 
@@ -461,13 +442,13 @@ function Users() {
 
                     <td className="px-5 py-4">
 
-                      <p className="text-xs text-black/70">
+                      <p className="text-xs text-espresso/70">
                         {user.email}
                       </p>
 
                       {user.phone && (
 
-                        <p className="mt-1 text-[10px] text-black/35">
+                        <p className="mt-1 text-[10px] text-espresso/35">
                           {user.phone}
                         </p>
 
@@ -481,7 +462,7 @@ function Users() {
 
                       {user.role === "ADMIN" ? (
 
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-black px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-white">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-espresso px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-cream">
                           <Shield
                             size={10}
                           />
@@ -490,7 +471,7 @@ function Users() {
 
                       ) : (
 
-                        <span className="inline-flex rounded-full bg-black/5 px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-black/55">
+                        <span className="inline-flex rounded-full bg-espresso/5 px-2.5 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-espresso/55">
                           Customer
                         </span>
 
@@ -513,7 +494,7 @@ function Users() {
 
                     <td className="px-5 py-4">
 
-                      <span className="text-xs text-black/50">
+                      <span className="text-xs text-espresso/50">
                         {formatDate(
                           user.createdAt
                         )}
@@ -532,7 +513,7 @@ function Users() {
                             user
                           )
                         }
-                        className="inline-flex h-9 items-center gap-2 rounded-lg border border-black/10 px-3 text-[9px] font-semibold uppercase tracking-[0.12em] transition hover:bg-black hover:text-white"
+                        className="inline-flex h-9 items-center gap-2 rounded-lg border border-line/10 px-3 text-[9px] font-semibold uppercase tracking-[0.12em] transition hover:bg-espresso hover:text-cream"
                       >
                         <Eye size={13} />
                         View
@@ -568,7 +549,7 @@ function Users() {
 
                 <div
                   key={index}
-                  className="h-24 animate-pulse rounded-xl bg-black/5"
+                  className="h-24 animate-pulse rounded-xl bg-espresso/5"
                 />
 
               ))}
@@ -582,10 +563,10 @@ function Users() {
               <UsersIcon
                 size={28}
                 strokeWidth={1.2}
-                className="mx-auto text-black/20"
+                className="mx-auto text-espresso/20"
               />
 
-              <p className="mt-3 text-sm text-black/45">
+              <p className="mt-3 text-sm text-espresso/45">
                 No users found.
               </p>
 
@@ -606,7 +587,7 @@ function Users() {
 
                     <div className="flex min-w-0 items-center gap-3">
 
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black text-sm font-medium text-white">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-espresso text-sm font-medium text-cream">
                         {user.name
                           ?.charAt(0)
                           .toUpperCase()}
@@ -618,7 +599,7 @@ function Users() {
                           {user.name}
                         </p>
 
-                        <p className="mt-0.5 truncate text-[10px] text-black/40">
+                        <p className="mt-0.5 truncate text-[10px] text-espresso/40">
                           {user.email}
                         </p>
 
@@ -629,13 +610,13 @@ function Users() {
                     {user.role ===
                     "ADMIN" ? (
 
-                      <span className="shrink-0 rounded-full bg-black px-2 py-1 text-[7px] font-semibold uppercase tracking-widest text-white">
+                      <span className="shrink-0 rounded-full bg-espresso px-2 py-1 text-[7px] font-semibold uppercase tracking-widest text-cream">
                         Admin
                       </span>
 
                     ) : (
 
-                      <span className="shrink-0 rounded-full bg-black/5 px-2 py-1 text-[7px] font-semibold uppercase tracking-widest text-black/50">
+                      <span className="shrink-0 rounded-full bg-espresso/5 px-2 py-1 text-[7px] font-semibold uppercase tracking-widest text-espresso/50">
                         User
                       </span>
 
@@ -646,7 +627,7 @@ function Users() {
                   <div className="mt-4 grid grid-cols-2 gap-3">
 
                     <div>
-                      <p className="text-[8px] font-semibold uppercase tracking-[0.12em] text-black/30">
+                      <p className="text-[8px] font-semibold uppercase tracking-[0.12em] text-espresso/30">
                         Orders
                       </p>
 
@@ -657,11 +638,11 @@ function Users() {
                     </div>
 
                     <div>
-                      <p className="text-[8px] font-semibold uppercase tracking-[0.12em] text-black/30">
+                      <p className="text-[8px] font-semibold uppercase tracking-[0.12em] text-espresso/30">
                         Joined
                       </p>
 
-                      <p className="mt-1 text-xs text-black/50">
+                      <p className="mt-1 text-xs text-espresso/50">
                         {formatDate(
                           user.createdAt
                         )}
@@ -677,7 +658,7 @@ function Users() {
                         user
                       )
                     }
-                    className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-black/10 text-[9px] font-semibold uppercase tracking-[0.12em] transition hover:bg-black hover:text-white"
+                    className="mt-4 flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-line/10 text-[9px] font-semibold uppercase tracking-[0.12em] transition hover:bg-espresso hover:text-cream"
                   >
                     <Eye size={13} />
                     View Details
@@ -695,15 +676,22 @@ function Users() {
 
       </div>
 
+      <div className="rounded-2xl border border-line/10 bg-cream">
+        <PaginationControls
+          pagination={pagination}
+          onPageChange={setPage}
+        />
+      </div>
+
       {/* ========================================
           USER DETAILS MODAL
       ======================================== */}
 
       {(selectedUser || viewLoading) && (
 
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/40 p-4 backdrop-blur-sm">
 
-          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white shadow-2xl">
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-cream shadow-2xl">
 
             {/* Close */}
 
@@ -712,7 +700,7 @@ function Users() {
               onClick={() =>
                 setSelectedUser(null)
               }
-              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white transition hover:bg-black hover:text-white"
+              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line/10 bg-cream transition hover:bg-espresso hover:text-cream"
             >
               <X size={16} />
             </button>
@@ -723,9 +711,9 @@ function Users() {
 
                 <div className="text-center">
 
-                  <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-black/10 border-t-black" />
+                  <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-line/10 border-t-black" />
 
-                  <p className="mt-4 text-xs text-black/40">
+                  <p className="mt-4 text-xs text-espresso/40">
                     Loading user...
                   </p>
 
@@ -741,7 +729,7 @@ function Users() {
 
                 <div className="text-center">
 
-                  <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-black text-2xl font-medium text-white">
+                  <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-espresso text-2xl font-medium text-cream">
                     {selectedUser.name
                       ?.charAt(0)
                       .toUpperCase()}
@@ -751,7 +739,7 @@ function Users() {
                     {selectedUser.name}
                   </h2>
 
-                  <p className="mt-1 text-xs text-black/40">
+                  <p className="mt-1 text-xs text-espresso/40">
                     User ID #{selectedUser.id}
                   </p>
 
@@ -760,7 +748,7 @@ function Users() {
                     {selectedUser.role ===
                     "ADMIN" ? (
 
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-black px-3 py-1.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-white">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-espresso px-3 py-1.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-cream">
                         <Shield
                           size={10}
                         />
@@ -769,7 +757,7 @@ function Users() {
 
                     ) : (
 
-                      <span className="inline-flex rounded-full bg-black/5 px-3 py-1.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-black/55">
+                      <span className="inline-flex rounded-full bg-espresso/5 px-3 py-1.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-espresso/55">
                         Customer
                       </span>
 
@@ -785,9 +773,9 @@ function Users() {
 
                   {/* Email */}
 
-                  <div className="flex items-center gap-4 rounded-2xl bg-[#faf9f7] p-4">
+                  <div className="flex items-center gap-4 rounded-2xl bg-cream-deep p-4">
 
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cream">
                       <Mail
                         size={16}
                         strokeWidth={1.5}
@@ -796,7 +784,7 @@ function Users() {
 
                     <div className="min-w-0">
 
-                      <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-black/30">
+                      <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-espresso/30">
                         Email
                       </p>
 
@@ -810,21 +798,18 @@ function Users() {
 
                   {/* Phone */}
 
-                  <div className="flex items-center gap-4 rounded-2xl bg-[#faf9f7] p-4">
+                  <div className="flex items-center gap-4 rounded-2xl bg-cream-deep p-4">
 
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cream">
                       <Phone
                         size={16}
                         strokeWidth={1.5}
                       />
                     </div>
-
                     <div className="min-w-0">
-
-                      <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-black/30">
+                      <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-espresso/30">
                         Phone
                       </p>
-
                       <p className="mt-1 text-sm">
                         {selectedUser.phone ||
                           "Not provided"}
@@ -836,9 +821,9 @@ function Users() {
 
                   {/* Address */}
 
-                  <div className="flex items-start gap-4 rounded-2xl bg-[#faf9f7] p-4">
+                  <div className="flex items-start gap-4 rounded-2xl bg-cream-deep p-4">
 
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cream">
                       <MapPin
                         size={16}
                         strokeWidth={1.5}
@@ -847,7 +832,7 @@ function Users() {
 
                     <div className="min-w-0">
 
-                      <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-black/30">
+                      <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-espresso/30">
                         Address
                       </p>
 
@@ -862,9 +847,9 @@ function Users() {
 
                   {/* Orders */}
 
-                  <div className="flex items-center gap-4 rounded-2xl bg-[#faf9f7] p-4">
+                  <div className="flex items-center gap-4 rounded-2xl bg-cream-deep p-4">
 
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cream">
                       <ShoppingBag
                         size={16}
                         strokeWidth={1.5}
@@ -873,7 +858,7 @@ function Users() {
 
                     <div>
 
-                      <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-black/30">
+                      <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-espresso/30">
                         Orders
                       </p>
 
@@ -891,9 +876,9 @@ function Users() {
 
                 {/* Footer info */}
 
-                <div className="mt-6 border-t border-black/5 pt-5 text-center">
+                <div className="mt-6 border-t border-line/5 pt-5 text-center">
 
-                  <p className="text-[9px] uppercase tracking-[0.15em] text-black/30">
+                  <p className="text-[9px] uppercase tracking-[0.15em] text-espresso/30">
                     Joined{" "}
                     {formatDate(
                       selectedUser.createdAt

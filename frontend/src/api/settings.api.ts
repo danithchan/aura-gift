@@ -25,11 +25,12 @@ export interface UpdateSettingsData {
 // GET SETTINGS
 // ==========================================
 
-export const getSettings = async () => {
+export const getSettings = async (signal?: AbortSignal) => {
   const response = await api.get("/settings", {
     params: {
       _t: Date.now(),
     },
+    signal,
   });
 
   return response.data as StoreSettings;

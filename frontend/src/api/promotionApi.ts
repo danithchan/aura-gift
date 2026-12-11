@@ -55,22 +55,51 @@ export interface PromotionFormData {
   isActive: boolean;
 }
 
+let activePromotionsCache:
+  | {
+      expiresAt: number;
+      promise: Promise<Promotion[]>;
+    }
+  | undefined;
+
+let pendingPromotionsRequest: Promise<Promotion[]> | undefined;
+
+const ACTIVE_PROMOTIONS_CACHE_MS = 30 * 1000;
+
+export const invalidateActivePromotionsCache = () => {
+  activePromotionsCache = undefined;
+};
+
+const invalidatePendingPromotionsRequest = () => {
+  pendingPromotionsRequest = undefined;
+};
+
 
 // =====================================================
 // GET ALL
 // =====================================================
 
-export const getPromotions =
-  async (): Promise<
-    Promotion[]
-  > => {
-    const response =
-      await api.get(
-        "/promotions"
-      );
+export const getPromotions = (): Promise<Promotion[]> => {
+  if (pendingPromotionsRequest) {
+    return pendingPromotionsRequest;
+  }
 
-    return response.data;
+  const request = api
+    .get("/promotions")
+    .then((response) => response.data as Promotion[]);
+
+  pendingPromotionsRequest = request;
+
+  const clearPendingRequest = () => {
+    if (pendingPromotionsRequest === request) {
+      pendingPromotionsRequest = undefined;
+    }
   };
+
+  void request.then(clearPendingRequest, clearPendingRequest);
+
+  return request;
+};
 
 
 // =====================================================
@@ -81,12 +110,41 @@ export const getActivePromotions =
   async (): Promise<
     Promotion[]
   > => {
-    const response =
-      await api.get(
-        "/promotions/active"
-      );
+    const now = Date.now();
 
-    return response.data;
+    if (
+      activePromotionsCache &&
+      (activePromotionsCache.expiresAt === 0 ||
+        activePromotionsCache.expiresAt > now)
+    ) {
+      return activePromotionsCache.promise;
+    }
+
+    const promise = api
+      .get("/promotions/active")
+      .then((response) => response.data as Promotion[])
+      .then((data) => {
+        if (activePromotionsCache?.promise === promise) {
+          activePromotionsCache.expiresAt =
+            Date.now() + ACTIVE_PROMOTIONS_CACHE_MS;
+        }
+
+        return data;
+      })
+      .catch((error) => {
+        if (activePromotionsCache?.promise === promise) {
+          activePromotionsCache = undefined;
+        }
+
+        throw error;
+      });
+
+    activePromotionsCache = {
+      expiresAt: 0,
+      promise,
+    };
+
+    return promise;
   };
 
 
@@ -104,6 +162,8 @@ export const createPromotion =
         data
       );
 
+    invalidatePendingPromotionsRequest();
+    invalidateActivePromotionsCache();
     return response.data;
   };
 
@@ -123,6 +183,8 @@ export const updatePromotion =
         data
       );
 
+    invalidatePendingPromotionsRequest();
+    invalidateActivePromotionsCache();
     return response.data;
   };
 
@@ -138,6 +200,8 @@ export const deletePromotion =
         `/promotions/${id}`
       );
 
+    invalidatePendingPromotionsRequest();
+    invalidateActivePromotionsCache();
     return response.data;
   };
 

@@ -1,4 +1,5 @@
 import api from "./axios";
+import { invalidateProductsCache } from "./product.api";
 
 // ==========================================
 // CATEGORY TYPE
@@ -25,14 +26,58 @@ export interface CategoryFormData {
   description: string;
 }
 
+const CATEGORIES_CACHE_MS = 15 * 1000;
+
+let categoriesCache:
+  | {
+      expiresAt: number;
+      promise: Promise<Category[]>;
+    }
+  | null = null;
+
+export const invalidateCategoriesCache = () => {
+  categoriesCache = null;
+};
+
 // ==========================================
 // GET ALL CATEGORIES
 // ==========================================
 
-export const getCategories = async () => {
-  const response = await api.get("/categories");
+export const getCategories = (_signal?: AbortSignal) => {
+  const now = Date.now();
 
-  return response.data;
+  if (
+    categoriesCache &&
+    (categoriesCache.expiresAt === 0 ||
+      categoriesCache.expiresAt > now)
+  ) {
+    return categoriesCache.promise;
+  }
+
+  const promise = api
+    .get<Category[]>("/categories")
+    .then((response) => response.data)
+    .then((data) => {
+      if (categoriesCache?.promise === promise) {
+        categoriesCache.expiresAt = Date.now() + CATEGORIES_CACHE_MS;
+      }
+
+      return data;
+    })
+    .catch((error: unknown) => {
+      if (categoriesCache?.promise === promise) {
+        categoriesCache = null;
+      }
+
+      throw error;
+    });
+
+  categoriesCache = {
+    expiresAt: 0,
+    promise,
+  };
+
+  return promise;
 };
 
 // ==========================================
@@ -47,6 +92,8 @@ export const createCategory = async (
     data,
   );
 
+  invalidateCategoriesCache();
+  invalidateProductsCache();
   return response.data;
 };
 
@@ -63,6 +110,8 @@ export const updateCategory = async (
     data,
   );
 
+  invalidateCategoriesCache();
+  invalidateProductsCache();
   return response.data;
 };
 
@@ -77,5 +126,7 @@ export const deleteCategory = async (
     `/categories/${id}`,
   );
 
+  invalidateCategoriesCache();
+  invalidateProductsCache();
   return response.data;
 };

@@ -1,4 +1,9 @@
 import api from "./axios";
+import { invalidateDashboardStatsCache } from "./dashboard.api";
+import type {
+  PaginatedResponse,
+  PaginationParams,
+} from "./pagination";
 
 // ==========================================
 // USER TYPE
@@ -19,12 +24,21 @@ export interface User {
   };
 }
 
+export interface AdminUsersPage extends PaginatedResponse<User> {
+  summary: {
+    totalUsers: number;
+    adminUsers: number;
+    customerUsers: number;
+    totalOrders: number;
+  };
+}
+
 // ==========================================
 // CUSTOMER - PROFILE
 // ==========================================
 
-export const getProfile = async () => {
-  const response = await api.get("/users/profile");
+export const getProfile = async (signal?: AbortSignal) => {
+  const response = await api.get("/users/profile", { signal });
 
   return response.data;
 };
@@ -43,6 +57,7 @@ export const updateProfile = async (
     }
   );
 
+  invalidateDashboardStatsCache();
   return response.data;
 };
 
@@ -50,15 +65,30 @@ export const updateProfile = async (
 // ADMIN - GET ALL USERS
 // ==========================================
 
-export const getUsers = async () => {
-  const response = await api.get("/users", {
-    params: {
-      _t: Date.now(),
+export function getUsers(
+  signal: AbortSignal,
+  pagination: PaginationParams,
+): Promise<AdminUsersPage>;
+export function getUsers(
+  signal?: AbortSignal,
+): Promise<User[]>;
+export async function getUsers(
+  signal?: AbortSignal,
+  pagination?: PaginationParams,
+): Promise<User[] | AdminUsersPage> {
+  const response = await api.get<User[] | AdminUsersPage>(
+    "/users",
+    {
+      params: {
+        ...pagination,
+        _t: Date.now(),
+      },
+      signal,
     },
-  });
+  );
 
   return response.data;
-};
+}
 
 // ==========================================
 // ADMIN - GET USER BY ID

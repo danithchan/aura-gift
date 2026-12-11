@@ -1,4 +1,5 @@
 import api from "./axios";
+import { invalidateDashboardStatsCache } from "./dashboard.api";
 
 export const register = async (
   name: string,
@@ -11,6 +12,7 @@ export const register = async (
     password,
   });
 
+  invalidateDashboardStatsCache();
   return response.data;
 };
 

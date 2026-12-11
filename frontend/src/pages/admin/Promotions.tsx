@@ -27,6 +27,7 @@ import {
 } from "../../api/promotionApi";
 
 import { getProducts } from "../../api/product.api";
+import { useRefreshPromotions } from "../../context/PromotionContext";
 
 // ==============================
 // Types
@@ -66,17 +67,17 @@ const emptyForm: PromotionFormData = {
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 const inputClass = `
-  w-full rounded-xl border border-black/10 bg-white px-4 py-3
+  w-full rounded-xl border border-line bg-cream px-4 py-3
   text-sm outline-none transition
-  focus:border-pink-300 focus:ring-2 focus:ring-pink-100
-  disabled:cursor-not-allowed disabled:bg-gray-50
+  focus:border-winter
+  disabled:cursor-not-allowed disabled:bg-cream-deep
 `;
 
 const STATUS_STYLES: Record<PromoStatus, { label: string; className: string }> = {
   active: { label: "Active", className: "bg-emerald-100 text-emerald-700" },
   scheduled: { label: "Scheduled", className: "bg-sky-100 text-sky-700" },
-  expired: { label: "Expired", className: "bg-gray-200 text-gray-600" },
-  inactive: { label: "Inactive", className: "bg-black/70 text-white" },
+  expired: { label: "Expired", className: "bg-cream-deep text-muted" },
+  inactive: { label: "Inactive", className: "bg-espresso/70 text-cream" },
 };
 
 const FILTERS: { key: FilterKey; label: string }[] = [
@@ -122,6 +123,7 @@ const formatPrice = (value: number | string) =>
 // ==============================
 
 const Promotions = () => {
+  const refreshPromotions = useRefreshPromotions();
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
 
@@ -147,6 +149,10 @@ const Promotions = () => {
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const isMountedRef = useRef(false);
+  const lifecycleGenerationRef = useRef(0);
+  const promotionsRequestGenerationRef = useRef(0);
+  const productsRequestGenerationRef = useRef(0);
 
   // ==============================
   // Toast
@@ -169,16 +175,29 @@ const Promotions = () => {
   // ==============================
 
   // silent = true → don't replace the list with a loading state
-  const loadPromotions = async (silent = false) => {
-    try {
-      if (!silent) setLoading(true);
+  const loadPromotions = async (
+    silent = false,
+    lifecycleGeneration = lifecycleGenerationRef.current
+  ) => {
+    const requestGeneration =
+      ++promotionsRequestGenerationRef.current;
+    const isCurrentRequest = () =>
+      isMountedRef.current &&
+      lifecycleGenerationRef.current === lifecycleGeneration &&
+      promotionsRequestGenerationRef.current === requestGeneration;
 
-      setLoadError(null);
+    try {
+      if (!silent && isCurrentRequest()) setLoading(true);
+
+      if (isCurrentRequest()) setLoadError(null);
 
       const data = await getPromotions();
 
+      if (!isCurrentRequest()) return;
       setPromotions(data);
     } catch (error) {
+      if (!isCurrentRequest()) return;
+
       console.error("Failed to load promotions:", error);
 
       if (!silent) {
@@ -187,27 +206,49 @@ const Promotions = () => {
         showToast("error", "Failed to refresh promotions.");
       }
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && isCurrentRequest()) setLoading(false);
     }
   };
 
-  const loadProducts = async () => {
+  const loadProducts = async (
+    lifecycleGeneration = lifecycleGenerationRef.current
+  ) => {
+    const requestGeneration =
+      ++productsRequestGenerationRef.current;
+    const isCurrentRequest = () =>
+      isMountedRef.current &&
+      lifecycleGenerationRef.current === lifecycleGeneration &&
+      productsRequestGenerationRef.current === requestGeneration;
+
     try {
-      setLoadingProducts(true);
+      if (isCurrentRequest()) setLoadingProducts(true);
 
       const data = await getProducts();
 
+      if (!isCurrentRequest()) return;
       setProducts(data);
     } catch (error) {
+      if (!isCurrentRequest()) return;
       console.error("Failed to load products:", error);
     } finally {
-      setLoadingProducts(false);
+      if (isCurrentRequest()) setLoadingProducts(false);
     }
   };
 
   useEffect(() => {
-    loadPromotions();
-    loadProducts();
+    const lifecycleGeneration =
+      ++lifecycleGenerationRef.current;
+    isMountedRef.current = true;
+
+    void loadPromotions(false, lifecycleGeneration);
+    void loadProducts(lifecycleGeneration);
+
+    return () => {
+      if (lifecycleGenerationRef.current === lifecycleGeneration) {
+        isMountedRef.current = false;
+        lifecycleGenerationRef.current += 1;
+      }
+    };
   }, []);
 
   // ==============================
@@ -386,6 +427,7 @@ const Promotions = () => {
         await createPromotion(submitData);
       }
 
+      void refreshPromotions();
       await loadPromotions(true);
 
       showToast(
@@ -426,6 +468,8 @@ const Promotions = () => {
 
       await deletePromotion(deleteTarget.id);
 
+      void refreshPromotions();
+      promotionsRequestGenerationRef.current += 1;
       setPromotions((prev) =>
         prev.filter((item) => item.id !== deleteTarget.id)
       );
@@ -463,8 +507,10 @@ const Promotions = () => {
       };
 
       const result = await updatePromotion(promotion.id, updatedData);
+      void refreshPromotions();
 
       if (result?.promotion) {
+        promotionsRequestGenerationRef.current += 1;
         setPromotions((prev) =>
           prev.map((item) =>
             item.id === promotion.id ? result.promotion : item
@@ -542,7 +588,7 @@ const Promotions = () => {
           aria-live="polite"
           className={`
             fixed right-4 top-4 z-200 flex max-w-sm items-center gap-3
-            rounded-xl border bg-white px-4 py-3 text-sm shadow-lg
+            rounded-xl border bg-cream px-4 py-3 text-sm shadow-lg
             ${
               toast.type === "success"
                 ? "border-emerald-200 text-emerald-700"
@@ -561,7 +607,7 @@ const Promotions = () => {
           <button
             onClick={() => setToast(null)}
             aria-label="Dismiss notification"
-            className="ml-1 text-gray-400 hover:text-black"
+            className="ml-1 text-muted hover:text-espresso"
           >
             <X size={16} />
           </button>
@@ -574,20 +620,20 @@ const Promotions = () => {
 
       <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-2 text-xs uppercase tracking-[0.25em] text-pink-400">
+          <p className="mb-2 text-xs uppercase tracking-[0.25em] text-muted">
             Marketing
           </p>
 
           <h1 className="font-serif text-3xl sm:text-4xl">Promotions</h1>
 
-          <p className="mt-2 text-sm text-gray-500">
+          <p className="mt-2 text-sm text-muted">
             Create and manage special offers for Chiro.
           </p>
         </div>
 
         <button
           onClick={openAddForm}
-          className="flex items-center justify-center gap-2 rounded-xl bg-black px-5 py-3 text-sm font-medium text-white transition hover:bg-pink-500"
+          className="flex items-center justify-center gap-2 rounded-xl bg-espresso px-5 py-3 text-sm font-medium text-cream transition hover:bg-winter0"
         >
           <Plus size={18} />
           Add Promotion
@@ -607,13 +653,13 @@ const Promotions = () => {
         ].map(({ label, value, icon: Icon }) => (
           <div
             key={label}
-            className="rounded-2xl border border-black/10 bg-white p-5"
+            className="rounded-2xl border border-line bg-white/60 p-5"
           >
-            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-pink-50">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-winter">
               <Icon size={19} />
             </div>
 
-            <p className="text-sm text-gray-500">{label}</p>
+            <p className="text-sm text-muted">{label}</p>
 
             <p className="mt-1 font-serif text-3xl">{value}</p>
           </div>
@@ -628,7 +674,7 @@ const Promotions = () => {
         <div className="relative w-full lg:max-w-sm">
           <Search
             size={17}
-            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
           />
 
           <input
@@ -650,8 +696,8 @@ const Promotions = () => {
                 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-medium transition
                 ${
                   filter === key
-                    ? "border-black bg-black text-white"
-                    : "border-black/10 bg-white text-gray-600 hover:border-pink-200 hover:bg-pink-50"
+                    ? "border-espresso bg-espresso text-cream"
+                    : "border-line bg-cream text-muted hover:border-winter hover:bg-winter"
                 }
               `}
             >
@@ -671,59 +717,59 @@ const Promotions = () => {
           {[1, 2, 3].map((item) => (
             <div
               key={item}
-              className="animate-pulse overflow-hidden rounded-2xl border border-black/10 bg-white"
+              className="animate-pulse overflow-hidden rounded-2xl border border-line bg-white/60"
             >
-              <div className="aspect-4/3 bg-pink-50" />
+              <div className="aspect-4/3 bg-winter" />
 
               <div className="space-y-3 p-5">
-                <div className="h-5 w-2/3 rounded bg-gray-100" />
-                <div className="h-3 w-full rounded bg-gray-100" />
-                <div className="h-3 w-4/5 rounded bg-gray-100" />
-                <div className="h-16 rounded-xl bg-pink-50/60" />
+                <div className="h-5 w-2/3 rounded bg-cream-deep" />
+                <div className="h-3 w-full rounded bg-cream-deep" />
+                <div className="h-3 w-4/5 rounded bg-cream-deep" />
+                <div className="h-16 rounded-xl bg-winter/60" />
               </div>
             </div>
           ))}
         </div>
       ) : loadError ? (
-        <div className="rounded-2xl border border-red-100 bg-white px-6 py-14 text-center">
+        <div className="rounded-2xl border border-red-100 bg-cream px-6 py-14 text-center">
           <AlertCircle size={32} className="mx-auto mb-4 text-red-300" />
 
           <h2 className="font-serif text-xl">Something went wrong</h2>
 
-          <p className="mt-2 text-sm text-gray-500">{loadError}</p>
+          <p className="mt-2 text-sm text-muted">{loadError}</p>
 
           <button
             onClick={() => loadPromotions()}
-            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-black px-5 py-2.5 text-sm text-white transition hover:bg-pink-500"
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-espresso px-5 py-2.5 text-sm text-cream transition hover:bg-winter0"
           >
             <RefreshCw size={15} />
             Try again
           </button>
         </div>
       ) : promotions.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/15 bg-white px-6 py-16 text-center">
-          <Tag size={32} className="mx-auto mb-4 text-gray-300" />
+        <div className="rounded-2xl border border-dashed border-line/15 bg-cream px-6 py-16 text-center">
+          <Tag size={32} className="mx-auto mb-4 text-muted" />
 
           <h2 className="font-serif text-xl">No promotions yet</h2>
 
-          <p className="mt-2 text-sm text-gray-400">
+          <p className="mt-2 text-sm text-muted">
             Create your first Chiro promotion.
           </p>
 
           <button
             onClick={openAddForm}
-            className="mt-5 rounded-xl bg-pink-100 px-5 py-2.5 text-sm text-black transition hover:bg-pink-200"
+            className="mt-5 rounded-xl bg-winter px-5 py-2.5 text-sm text-espresso transition hover:bg-winter"
           >
             Create Promotion
           </button>
         </div>
       ) : filteredPromotions.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/15 bg-white px-6 py-14 text-center">
-          <Search size={30} className="mx-auto mb-4 text-gray-300" />
+        <div className="rounded-2xl border border-dashed border-line/15 bg-cream px-6 py-14 text-center">
+          <Search size={30} className="mx-auto mb-4 text-muted" />
 
           <h2 className="font-serif text-xl">No matching promotions</h2>
 
-          <p className="mt-2 text-sm text-gray-400">
+          <p className="mt-2 text-sm text-muted">
             Try a different search or filter.
           </p>
 
@@ -732,7 +778,7 @@ const Promotions = () => {
               setSearch("");
               setFilter("all");
             }}
-            className="mt-5 rounded-xl border border-black/10 px-5 py-2.5 text-sm transition hover:bg-gray-50"
+            className="mt-5 rounded-xl border border-line px-5 py-2.5 text-sm transition hover:bg-cream-deep"
           >
             Clear filters
           </button>
@@ -748,14 +794,14 @@ const Promotions = () => {
               <div
                 key={promotion.id}
                 className={`
-                  overflow-hidden rounded-2xl border border-black/10 bg-white
-                  transition duration-300 hover:-translate-y-1 hover:border-pink-200
+                  overflow-hidden rounded-2xl border border-line bg-cream-deep
+                  transition duration-300 hover:-translate-y-1 hover:border-winter
                   ${status === "expired" ? "opacity-80" : ""}
                 `}
               >
                 {/* Image */}
 
-                <div className="relative aspect-4/3 overflow-hidden bg-pink-50">
+                <div className="relative aspect-4/3 overflow-hidden bg-winter">
                   {promotion.image ? (
                     <img
                       src={promotion.image}
@@ -765,12 +811,12 @@ const Promotions = () => {
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center">
-                      <ImageIcon size={36} className="text-pink-200" />
+                      <ImageIcon size={36} className="text-muted" />
                     </div>
                   )}
 
                   {promotion.discount && (
-                    <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1.5 text-xs font-medium shadow-sm">
+                    <span className="absolute left-4 top-4 rounded-full bg-cream px-3 py-1.5 text-xs font-medium shadow-sm">
                       {promotion.discount}
                     </span>
                   )}
@@ -788,15 +834,15 @@ const Promotions = () => {
                   <h2 className="font-serif text-xl">{promotion.title}</h2>
 
                   {promotion.description && (
-                    <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-500">
+                    <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted">
                       {promotion.description}
                     </p>
                   )}
 
                   {/* Product */}
 
-                  <div className="mt-4 rounded-xl bg-pink-50/60 p-3">
-                    <p className="text-[10px] uppercase tracking-[0.18em] text-pink-400">
+                  <div className="mt-4 rounded-xl bg-winter/60 p-3">
+                    <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
                       Promotion Product
                     </p>
 
@@ -809,8 +855,8 @@ const Promotions = () => {
                             className="h-12 w-12 rounded-lg object-cover"
                           />
                         ) : (
-                          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white">
-                            <Tag size={16} className="text-pink-300" />
+                          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-cream">
+                            <Tag size={16} className="text-muted" />
                           </div>
                         )}
 
@@ -819,13 +865,13 @@ const Promotions = () => {
                             {promotion.product.name}
                           </p>
 
-                          <p className="mt-0.5 text-xs text-gray-500">
+                          <p className="mt-0.5 text-xs text-muted">
                             {formatPrice(promotion.product.price)}
                           </p>
                         </div>
                       </div>
                     ) : (
-                      <p className="mt-2 text-xs text-gray-400">
+                      <p className="mt-2 text-xs text-muted">
                         No product selected
                       </p>
                     )}
@@ -833,7 +879,7 @@ const Promotions = () => {
 
                   {/* Dates */}
 
-                  <div className="mt-4 flex items-center gap-2 text-xs text-gray-400">
+                  <div className="mt-4 flex items-center gap-2 text-xs text-muted">
                     <CalendarDays size={14} />
 
                     <span>
@@ -844,8 +890,8 @@ const Promotions = () => {
 
                   {/* Active Switch */}
 
-                  <div className="mt-4 flex items-center justify-between rounded-xl border border-black/10 px-4 py-3">
-                    <span className="text-sm text-gray-600">
+                  <div className="mt-4 flex items-center justify-between rounded-xl border border-line px-4 py-3">
+                    <span className="text-sm text-muted">
                       Show on website
                     </span>
 
@@ -859,20 +905,20 @@ const Promotions = () => {
                       className={`
                         relative h-6 w-11 rounded-full transition
                         disabled:cursor-not-allowed disabled:opacity-60
-                        ${promotion.isActive ? "bg-pink-400" : "bg-gray-300"}
+                        ${promotion.isActive ? "bg-winter" : "bg-cream-deep"}
                       `}
                     >
                       <span
                         className={`
                           absolute top-0.5 flex h-5 w-5 items-center justify-center
-                          rounded-full bg-white shadow transition-all
+                          rounded-full bg-cream shadow transition-all
                           ${promotion.isActive ? "left-5.5" : "left-0.5"}
                         `}
                       >
                         {isToggling && (
                           <Loader2
                             size={12}
-                            className="animate-spin text-gray-500"
+                            className="animate-spin text-muted"
                           />
                         )}
                       </span>
@@ -881,10 +927,10 @@ const Promotions = () => {
 
                   {/* Actions */}
 
-                  <div className="mt-4 flex gap-2 border-t border-black/10 pt-4">
+                  <div className="mt-4 flex gap-2 border-t border-line pt-4">
                     <button
                       onClick={() => openEditForm(promotion)}
-                      className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-black/10 py-2.5 text-sm transition hover:border-pink-200 hover:bg-pink-50"
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line py-2.5 text-sm transition hover:border-winter hover:bg-winter"
                     >
                       <Pencil size={15} />
                       Edit
@@ -893,7 +939,7 @@ const Promotions = () => {
                     <button
                       onClick={() => setDeleteTarget(promotion)}
                       aria-label={`Delete ${promotion.title}`}
-                      className="flex items-center justify-center rounded-xl border border-black/10 px-4 py-2.5 text-gray-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
+                      className="flex items-center justify-center rounded-xl border border-line px-4 py-2.5 text-muted transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -911,7 +957,7 @@ const Promotions = () => {
 
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-100 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-espresso/30 p-4 backdrop-blur-sm"
           onClick={() => deletingId === null && setDeleteTarget(null)}
         >
           <div
@@ -919,7 +965,7 @@ const Promotions = () => {
             aria-modal="true"
             aria-labelledby="delete-title"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-black/10 bg-[#fffdfb] p-6 shadow-xl"
+            className="w-full max-w-md rounded-2xl border border-line bg-cream p-6 shadow-xl"
           >
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-500">
               <Trash2 size={20} />
@@ -929,7 +975,7 @@ const Promotions = () => {
               Delete promotion?
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-gray-500">
+            <p className="mt-2 text-sm leading-6 text-muted">
               “{deleteTarget.title}” will be permanently removed. This action
               cannot be undone.
             </p>
@@ -938,7 +984,7 @@ const Promotions = () => {
               <button
                 onClick={() => setDeleteTarget(null)}
                 disabled={deletingId !== null}
-                className="rounded-xl border border-black/10 px-5 py-3 text-sm transition hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-xl border border-line px-5 py-3 text-sm transition hover:bg-cream-deep disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -946,7 +992,7 @@ const Promotions = () => {
               <button
                 onClick={confirmDelete}
                 disabled={deletingId !== null}
-                className="flex items-center justify-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-red-600 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-sm font-medium text-cream transition hover:bg-red-600 disabled:opacity-50"
               >
                 {deletingId !== null && (
                   <Loader2 size={16} className="animate-spin" />
@@ -964,7 +1010,7 @@ const Promotions = () => {
 
       {showForm && (
         <div
-          className="fixed inset-0 z-100 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-100 flex items-center justify-center bg-espresso/30 p-4 backdrop-blur-sm"
           onClick={closeForm}
         >
           <div
@@ -972,13 +1018,13 @@ const Promotions = () => {
             aria-modal="true"
             aria-labelledby="promotion-form-title"
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-black/10 bg-[#fffdfb] shadow-xl"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-line bg-cream shadow-xl"
           >
             {/* Modal Header */}
 
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/10 bg-[#fffdfb] px-5 py-5 sm:px-6">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-cream px-5 py-5 sm:px-6">
               <div>
-                <p className="text-xs uppercase tracking-[0.2em] text-pink-400">
+                <p className="text-xs uppercase tracking-[0.2em] text-muted">
                   Chiro
                 </p>
 
@@ -993,7 +1039,7 @@ const Promotions = () => {
               <button
                 onClick={closeForm}
                 aria-label="Close"
-                className="rounded-full p-2 text-gray-500 transition hover:bg-pink-50 hover:text-black"
+                className="rounded-full p-2 text-muted transition hover:bg-winter hover:text-espresso"
               >
                 <X size={20} />
               </button>
@@ -1055,7 +1101,7 @@ const Promotions = () => {
                   className={`${inputClass} resize-none`}
                 />
 
-                <p className="mt-1 text-right text-xs text-gray-400">
+                <p className="mt-1 text-right text-xs text-muted">
                   {form.description?.length ?? 0}/300
                 </p>
               </div>
@@ -1120,7 +1166,7 @@ const Promotions = () => {
                 </select>
 
                 {selectedProduct && (
-                  <div className="mt-3 flex items-center gap-3 rounded-xl border border-black/10 bg-pink-50/50 p-3">
+                  <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-winter/50 p-3">
                     {selectedProduct.image ? (
                       <img
                         src={selectedProduct.image}
@@ -1128,8 +1174,8 @@ const Promotions = () => {
                         className="h-14 w-14 rounded-lg object-cover"
                       />
                     ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-white">
-                        <Tag size={18} className="text-pink-300" />
+                      <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-cream">
+                        <Tag size={18} className="text-muted" />
                       </div>
                     )}
 
@@ -1138,18 +1184,18 @@ const Promotions = () => {
                         {selectedProduct.name}
                       </p>
 
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-xs text-muted">
                         Price: {formatPrice(selectedProduct.price)}
                       </p>
 
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-muted">
                         Stock: {selectedProduct.stock}
                       </p>
                     </div>
                   </div>
                 )}
 
-                <p className="mt-2 text-xs text-gray-400">
+                <p className="mt-2 text-xs text-muted">
                   Select the product customers can add to their cart from this
                   promotion.
                 </p>
@@ -1163,7 +1209,7 @@ const Promotions = () => {
                 </label>
 
                 {form.image ? (
-                  <div className="relative overflow-hidden rounded-2xl border border-black/10 bg-pink-50">
+                  <div className="relative overflow-hidden rounded-2xl border border-line bg-winter">
                     <img
                       src={form.image}
                       alt="Promotion preview"
@@ -1174,7 +1220,7 @@ const Promotions = () => {
                       type="button"
                       onClick={handleRemoveImage}
                       disabled={uploadingImage}
-                      className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white backdrop-blur transition hover:bg-red-500 disabled:opacity-50"
+                      className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-espresso/70 px-3 py-1.5 text-xs text-cream backdrop-blur transition hover:bg-red-500 disabled:opacity-50"
                     >
                       <X size={14} />
                       Remove
@@ -1185,32 +1231,32 @@ const Promotions = () => {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingImage}
-                    className="flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-black/15 bg-white px-6 py-10 text-center transition hover:border-pink-300 hover:bg-pink-50/50 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-line/15 bg-cream px-6 py-10 text-center transition hover:border-winter hover:bg-winter/50 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {uploadingImage ? (
                       <>
                         <Loader2
                           size={30}
-                          className="mb-3 animate-spin text-pink-400"
+                          className="mb-3 animate-spin text-muted"
                         />
 
                         <p className="text-sm font-medium">
                           Uploading image...
                         </p>
 
-                        <p className="mt-1 text-xs text-gray-400">
+                        <p className="mt-1 text-xs text-muted">
                           Please wait
                         </p>
                       </>
                     ) : (
                       <>
-                        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-pink-50 text-pink-400">
+                        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-winter text-muted">
                           <Upload size={21} />
                         </div>
 
                         <p className="text-sm font-medium">Upload an image</p>
 
-                        <p className="mt-1 text-xs text-gray-400">
+                        <p className="mt-1 text-xs text-muted">
                           PNG, JPG or WEBP · Max 5MB
                         </p>
                       </>
@@ -1272,7 +1318,7 @@ const Promotions = () => {
 
               {/* Active */}
 
-              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-black/10 bg-white p-4">
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-cream p-4">
                 <input
                   type="checkbox"
                   checked={form.isActive}
@@ -1282,13 +1328,13 @@ const Promotions = () => {
                       isActive: e.target.checked,
                     }))
                   }
-                  className="h-4 w-4 accent-pink-400"
+                  className="h-4 w-4 accent-espresso"
                 />
 
                 <div>
                   <p className="text-sm font-medium">Active Promotion</p>
 
-                  <p className="mt-0.5 text-xs text-gray-400">
+                  <p className="mt-0.5 text-xs text-muted">
                     Show this promotion on the Chiro website.
                   </p>
                 </div>
@@ -1296,12 +1342,12 @@ const Promotions = () => {
 
               {/* Buttons */}
 
-              <div className="flex flex-col-reverse gap-3 border-t border-black/10 pt-5 sm:flex-row sm:justify-end">
+              <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={closeForm}
                   disabled={saving || uploadingImage}
-                  className="rounded-xl border border-black/10 px-5 py-3 text-sm transition hover:bg-gray-50 disabled:opacity-50"
+                  className="rounded-xl border border-line px-5 py-3 text-sm transition hover:bg-cream-deep disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -1309,7 +1355,7 @@ const Promotions = () => {
                 <button
                   type="submit"
                   disabled={saving || uploadingImage}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-black px-5 py-3 text-sm font-medium text-white transition hover:bg-pink-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-espresso px-5 py-3 text-sm font-medium text-cream transition hover:bg-winter0 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving && <Loader2 size={16} className="animate-spin" />}
 
@@ -1323,5 +1369,4 @@ const Promotions = () => {
     </div>
   );
 };
-
 export default Promotions;

@@ -172,6 +172,16 @@ const getSavedAdmin = (): User | null => {
   }
 };
 
+const hasSameUserDetails = (
+  current: User | null,
+  next: User
+) =>
+  current !== null &&
+  current.id === next.id &&
+  current.name === next.name &&
+  current.email === next.email &&
+  current.role === next.role;
+
 /* =====================================================
    AUTH PROVIDER
 ===================================================== */
@@ -217,7 +227,11 @@ export function AuthProvider({
       JSON.stringify(user)
     );
 
-    setUser(user);
+    setUser((current) =>
+      hasSameUserDetails(current, user)
+        ? current
+        : user
+    );
   };
 
   /* ===================================================
@@ -281,87 +295,6 @@ export function AuthProvider({
 
     setAdminUser(null);
   };
-
-  /* ===================================================
-     RESTORE CUSTOMER SESSION
-  =================================================== */
-
-  useEffect(() => {
-    const token =
-      localStorage.getItem(
-        "customer_token"
-      );
-
-    const savedUser =
-      localStorage.getItem(
-        "customer_user"
-      );
-
-    if (!token || !savedUser) {
-      setUser(null);
-      return;
-    }
-
-    if (isTokenExpired(token)) {
-      logoutUser();
-      return;
-    }
-
-    try {
-      const parsedUser =
-        JSON.parse(savedUser);
-
-      if (parsedUser?.id) {
-        setUser(parsedUser);
-      } else {
-        logoutUser();
-      }
-    } catch {
-      logoutUser();
-    }
-  }, []);
-
-  /* ===================================================
-     RESTORE ADMIN SESSION
-  =================================================== */
-
-  useEffect(() => {
-    const token =
-      localStorage.getItem(
-        "admin_token"
-      );
-
-    const savedUser =
-      localStorage.getItem(
-        "admin_user"
-      );
-
-    if (!token || !savedUser) {
-      setAdminUser(null);
-      return;
-    }
-
-    if (isTokenExpired(token)) {
-      logoutAdmin();
-      return;
-    }
-
-    try {
-      const parsedUser =
-        JSON.parse(savedUser);
-
-      if (
-        parsedUser?.id &&
-        parsedUser?.role === "ADMIN"
-      ) {
-        setAdminUser(parsedUser);
-      } else {
-        logoutAdmin();
-      }
-    } catch {
-      logoutAdmin();
-    }
-  }, []);
 
   /* ===================================================
      AUTO LOGOUT CUSTOMER

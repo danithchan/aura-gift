@@ -3,13 +3,22 @@ import prisma from "../lib/prisma";
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 // ប្រគល់ stock វិញ ហើយ cancel order ដែលមិនទាន់បង់ប្រាក់
-export const releaseUnpaidOrder = async (tx: TxClient, orderId: number) => {
+// onlyPending = true → cancel បានតែ order ដែល status នៅ PENDING (ប្រើសម្រាប់អតិថិជន)
+export const releaseUnpaidOrder = async (
+  tx: TxClient,
+  orderId: number,
+  options: { onlyPending?: boolean } = {}
+) => {
   // claim ជាមុន ការពារ release ពីរដង
   const claimed = await tx.order.updateMany({
     where: {
       id: orderId,
       paymentStatus: "UNPAID",
-      status: { not: "CANCELLED" },
+      status: options.onlyPending
+        ? "PENDING"
+        : {
+            in: ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED"],
+          },
     },
     data: { status: "CANCELLED" },
   });

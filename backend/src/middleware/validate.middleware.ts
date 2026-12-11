@@ -18,26 +18,14 @@ export const validate = (
       schema.safeParse(req.body);
 
     if (!result.success) {
-      console.error(
-        "================================="
-      );
-
-      console.error(
-        "❌ VALIDATION FAILED"
-      );
-
-      console.error(
-        "📦 Request Body:",
-        req.body
-      );
-
-      console.error(
-        "❌ Errors:",
-        result.error.issues
-      );
-
-      console.error(
-        "================================="
+      // IMPORTANT: never log req.body here.
+      // It can contain passwords. Log only field names and messages.
+      console.warn(
+        `⚠️ Validation failed: ${req.method} ${req.originalUrl}`,
+        result.error.issues.map(
+          (issue) =>
+            `${issue.path.join(".")}: ${issue.message}`
+        )
       );
 
       return res.status(400).json({

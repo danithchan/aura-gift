@@ -18,14 +18,15 @@ const router = Router();
 // ==========================================
 // LOGIN RATE LIMIT
 // ==========================================
-
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
 
+  // Count only failed logins (401/400...). Successful logins do not use up the limit.
+  skipSuccessfulRequests: true,
+
   standardHeaders: true,
   legacyHeaders: false,
-
   message: {
     message:
       "Too many login attempts. Please try again in 15 minutes.",

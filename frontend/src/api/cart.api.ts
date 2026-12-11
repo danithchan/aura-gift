@@ -1,8 +1,8 @@
 import api from "./axios";
 
 // Get current user's cart
-export const getCart = async () => {
-  const response = await api.get("/cart");
+export const getCart = async (signal?: AbortSignal) => {
+  const response = await api.get("/cart", { signal });
   return response.data;
 };
 

@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -23,7 +24,8 @@ import {
   getAllOrders,
   updateOrderStatus,
 } from "../../api/order.api";
-
+import { useToast } from "../../context/ToastContext";
+import { getApiErrorMessage } from "../../utils/apiError";
 interface OrderItem {
   id: number;
   quantity: number;
@@ -52,10 +54,20 @@ interface Order {
   phone?: string | null;
   createdAt: string;
   updatedAt?: string;
+    shippingFee?: number | string;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  deliveryArea?: string | null;
 
   user?: OrderUser | null;
 
   items?: OrderItem[];
+}
+
+interface InitialOrdersRequest {
+  controller: AbortController;
+  promise: Promise<unknown>;
+  abortTimer: number | null;
 }
 
 const ORDER_STATUSES = [
@@ -66,6 +78,19 @@ const ORDER_STATUSES = [
   "DELIVERED",
   "CANCELLED",
 ];
+
+const isFinalOrderStatus = (status: string) =>
+  status === "DELIVERED" || status === "CANCELLED";
+
+const getOrderStatusOptions = (order: Order) => {
+  if (isFinalOrderStatus(order.status)) {
+    return [order.status];
+  }
+
+  return order.paymentStatus === "UNPAID"
+    ? ORDER_STATUSES
+    : ORDER_STATUSES.filter((status) => status !== "CANCELLED");
+};
 
 const statusStyles: Record<string, string> = {
   PENDING:
@@ -91,7 +116,7 @@ const Orders = () => {
   const [orders, setOrders] = useState<Order[]>(
     []
   );
-
+const { showToast } = useToast();
   const [loading, setLoading] =
     useState(true);
 
@@ -107,48 +132,129 @@ const Orders = () => {
   const [search, setSearch] =
     useState("");
 
+  const isMountedRef = useRef(false);
+  const ordersRequestGenerationRef = useRef(0);
+  const initialOrdersRequestRef =
+    useRef<InitialOrdersRequest | null>(null);
+  const refreshControllersRef = useRef(new Set<AbortController>());
+
   // ==============================
   // Load Orders
   // ==============================
 
-  const loadOrders = useCallback(
-    async (showLoading = false) => {
-      try {
-        if (showLoading) {
-          setLoading(true);
+  const loadOrders = useCallback(async () => {
+    if (!isMountedRef.current) return;
+
+    const requestGeneration =
+      ++ordersRequestGenerationRef.current;
+    const controller = new AbortController();
+    refreshControllersRef.current.add(controller);
+
+    try {
+      const data = await getAllOrders(controller.signal);
+
+      if (
+        controller.signal.aborted ||
+        !isMountedRef.current ||
+        requestGeneration !== ordersRequestGenerationRef.current
+      ) {
+        return;
+      }
+
+      setOrders(Array.isArray(data) ? data : []);
+    } catch (error) {
+      if (
+        controller.signal.aborted ||
+        !isMountedRef.current ||
+        requestGeneration !== ordersRequestGenerationRef.current
+      ) {
+        return;
+      }
+
+      console.error("Failed to load orders:", error);
+      showToast("Failed to load orders. Please try again.", "error");
+    } finally {
+      refreshControllersRef.current.delete(controller);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    let isActive = true;
+
+    let request = initialOrdersRequestRef.current;
+    if (request?.abortTimer !== null && request) {
+      window.clearTimeout(request.abortTimer);
+      request.abortTimer = null;
+    }
+
+    if (!request || request.controller.signal.aborted) {
+      const controller = new AbortController();
+      request = {
+        controller,
+        promise: getAllOrders(controller.signal),
+        abortTimer: null,
+      };
+      initialOrdersRequestRef.current = request;
+    }
+
+    const currentRequest = request;
+    const requestGeneration =
+      ++ordersRequestGenerationRef.current;
+
+    void currentRequest.promise
+      .then((data) => {
+        if (
+          isActive &&
+          isMountedRef.current &&
+          !currentRequest.controller.signal.aborted &&
+          requestGeneration === ordersRequestGenerationRef.current
+        ) {
+          setOrders(Array.isArray(data) ? data : []);
+        }
+      })
+      .catch((error) => {
+        if (
+          !isActive ||
+          !isMountedRef.current ||
+          currentRequest.controller.signal.aborted ||
+          requestGeneration !== ordersRequestGenerationRef.current
+        ) {
+          return;
         }
 
-        const data =
-          await getAllOrders();
-
-        setOrders(
-          Array.isArray(data)
-            ? data
-            : []
-        );
-      } catch (error) {
-        console.error(
-          "Failed to load orders:",
-          error
-        );
-
-        if (showLoading) {
-          alert(
-            "Failed to load orders. Please try again."
-          );
-        }
-      } finally {
-        if (showLoading) {
+        console.error("Failed to load orders:", error);
+        showToast("Failed to load orders. Please try again.", "error");
+      })
+      .finally(() => {
+        if (
+          isActive &&
+          isMountedRef.current &&
+          !currentRequest.controller.signal.aborted &&
+          requestGeneration === ordersRequestGenerationRef.current
+        ) {
           setLoading(false);
         }
-      }
-    },
-    []
-  );
+      });
 
-useEffect(() => {
-  loadOrders(true);
-}, [loadOrders]);
+    return () => {
+      isActive = false;
+      isMountedRef.current = false;
+      refreshControllersRef.current.forEach((controller) =>
+        controller.abort()
+      );
+      refreshControllersRef.current.clear();
+
+      if (initialOrdersRequestRef.current === currentRequest) {
+        currentRequest.abortTimer = window.setTimeout(() => {
+          if (initialOrdersRequestRef.current === currentRequest) {
+            currentRequest.controller.abort();
+            initialOrdersRequestRef.current = null;
+          }
+        }, 0);
+      }
+    };
+  }, [showToast]);
 
   // ==============================
   // Update Status
@@ -165,8 +271,25 @@ useEffect(() => {
       return;
     }
 
+    if (isFinalOrderStatus(order.status)) {
+      showToast(
+        `A ${order.status.toLowerCase()} order cannot be changed.`,
+        "error"
+      );
+      return;
+    }
+
+    if (newStatus === "CANCELLED" && order.paymentStatus !== "UNPAID") {
+      showToast(
+        "This order is already paid. Refund the customer manually before cancelling.",
+        "error"
+      );
+      return;
+    }
+
     try {
       setUpdatingId(order.id);
+      ordersRequestGenerationRef.current += 1;
 
       const result =
         await updateOrderStatus(
@@ -177,6 +300,7 @@ useEffect(() => {
       const updatedOrder =
         result?.order ?? result;
 
+      ordersRequestGenerationRef.current += 1;
       setOrders((prev) =>
         prev.map((item) =>
           item.id === order.id
@@ -198,15 +322,23 @@ useEffect(() => {
             }
           : prev
       );
-    } catch (error) {
+      showToast(`Order #${order.id} updated to ${newStatus}.`);
+    } catch (error: unknown) {
       console.error(
         "Failed to update order status:",
         error
       );
 
-      alert(
-        "Failed to update order status. Please try again."
+      showToast(
+        getApiErrorMessage(
+          error,
+          "Failed to update order status. Please try again."
+        ),
+        "error"
       );
+
+      // Reload so the list shows the real current status
+      loadOrders();
     } finally {
       setUpdatingId(null);
     }
@@ -280,7 +412,11 @@ useEffect(() => {
   // ==============================
   // Helpers
   // ==============================
+  const getPaymentLabel = (order: Order) =>
+    order.paymentMethod === "ABA" ? "ABA QR" : "Cash on delivery";
 
+  const getDeliveryLabel = (order: Order) =>
+    order.deliveryArea === "PROVINCE" ? "Province" : "Phnom Penh";
   const getCustomerName = (
     order: Order
   ) => {
@@ -349,7 +485,7 @@ useEffect(() => {
 
       <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-2 text-xs uppercase tracking-[0.25em] text-pink-400">
+          <p className="mb-2 text-xs uppercase tracking-[0.25em] text-muted">
             Sales
           </p>
 
@@ -357,13 +493,13 @@ useEffect(() => {
             Orders
           </h1>
 
-          <p className="mt-2 text-sm text-gray-500">
+          <p className="mt-2 text-sm text-muted">
             Manage and track customer orders
             for Chiro.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-black/10 bg-white px-4 py-3">
+        <div className="flex items-center gap-2 rounded-xl border border-line/10 bg-cream px-4 py-3">
           <ShoppingBag
             size={17}
             strokeWidth={1.5}
@@ -380,12 +516,12 @@ useEffect(() => {
       ============================== */}
 
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-black/10 bg-white p-5">
-          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-pink-50">
+        <div className="rounded-2xl border border-line/90 bg-white/60 p-5">
+          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-winter">
             <ShoppingBag size={19} />
           </div>
 
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted">
             Total Orders
           </p>
 
@@ -394,12 +530,12 @@ useEffect(() => {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-black/10 bg-white p-5">
-          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-pink-50">
+        <div className="rounded-2xl border border-line/90 bg-white/60 p-5">
+          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-winter">
             <Package size={19} />
           </div>
 
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted">
             Pending
           </p>
 
@@ -408,12 +544,12 @@ useEffect(() => {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-black/10 bg-white p-5">
-          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-pink-50">
+        <div className="rounded-2xl border border-line/90 bg-white/60 p-5">
+          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-winter">
             <Loader2 size={19} />
           </div>
 
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted">
             Processing
           </p>
 
@@ -422,12 +558,12 @@ useEffect(() => {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-black/10 bg-white p-5">
-          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-pink-50">
+        <div className="rounded-2xl border border-line/90 bg-white/60 p-5">
+          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-winter">
             <Package size={19} />
           </div>
 
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted">
             Delivered
           </p>
 
@@ -447,7 +583,7 @@ useEffect(() => {
             Customer Orders
           </h2>
 
-          <p className="mt-1 text-sm text-gray-400">
+          <p className="mt-1 text-sm text-muted">
             View and manage all orders.
           </p>
         </div>
@@ -459,7 +595,7 @@ useEffect(() => {
             <Search
               size={16}
               strokeWidth={1.5}
-              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
             />
 
             <input
@@ -474,18 +610,18 @@ useEffect(() => {
               className="
                 w-full
                 rounded-xl
-                border border-black/10
-                bg-white
+                border border-line/90
+                bg-white/60
                 py-3
                 pl-11
                 pr-4
                 text-sm
                 outline-none
                 transition
-                placeholder:text-gray-400
-                focus:border-pink-300
+                placeholder:text-muted
+                focus:border-espresso
                 focus:ring-2
-                focus:ring-pink-100
+                focus:ring-espresso/40
               "
             />
           </div>
@@ -504,17 +640,17 @@ useEffect(() => {
                 w-full
                 appearance-none
                 rounded-xl
-                border border-black/10
-                bg-white
+                border border-line/10
+                bg-espresso/5
                 px-4
                 py-3
                 pr-10
                 text-sm
                 outline-none
                 transition
-                focus:border-pink-300
+                focus:border-espresso
                 focus:ring-2
-                focus:ring-pink-100
+                focus:ring-espresso/40
               "
             >
               <option value="ALL">
@@ -535,7 +671,7 @@ useEffect(() => {
 
             <ChevronDown
               size={16}
-              className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400"
+              className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted"
             />
           </div>
         </div>
@@ -543,13 +679,13 @@ useEffect(() => {
         {/* Result count */}
 
         <div className="flex items-center justify-between">
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-muted">
             Showing{" "}
-            <span className="font-medium text-gray-600">
+            <span className="font-medium text-muted">
               {filteredOrders.length}
             </span>{" "}
             of{" "}
-            <span className="font-medium text-gray-600">
+            <span className="font-medium text-muted">
               {orders.length}
             </span>{" "}
             orders
@@ -563,7 +699,7 @@ useEffect(() => {
                 setSearch("");
                 setStatusFilter("ALL");
               }}
-              className="text-xs text-gray-400 transition hover:text-black"
+              className="text-xs text-muted transition hover:text-espresso"
             >
               Clear filters
             </button>
@@ -579,61 +715,61 @@ useEffect(() => {
         <div className="flex min-h-60 items-center justify-center">
           <Loader2
             size={28}
-            className="animate-spin text-pink-400"
+            className="animate-spin text-muted"
           />
         </div>
       ) : filteredOrders.length ===
         0 ? (
-        <div className="rounded-2xl border border-dashed border-black/15 bg-white px-6 py-16 text-center">
+        <div className="rounded-2xl border border-dashed border-line/15 bg-cream px-6 py-16 text-center">
           <Package
             size={34}
-            className="mx-auto mb-4 text-gray-300"
+            className="mx-auto mb-4 text-muted"
           />
 
           <h2 className="font-serif text-xl">
             No orders found
           </h2>
 
-          <p className="mt-2 text-sm text-gray-400">
+          <p className="mt-2 text-sm text-muted">
             Try changing your search or
             status filter.
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-black/10 bg-white">
+        <div className="overflow-hidden rounded-2xl border border-line/10 bg-cream">
           {/* ==============================
               Desktop Table
           ============================== */}
 
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full">
+            <table className="w-full bg-white/60">
               <thead>
-                <tr className="border-b border-black/10 bg-[#fffdfb] text-left">
-                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                <tr className="border-b border-line/90 bg-cream-deep text-left">
+                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-muted">
                     Order
                   </th>
 
-                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-muted">
                     Customer
                   </th>
 
-                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-muted">
                     Date
                   </th>
 
-                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-muted">
                     Items
                   </th>
 
-                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-muted">
                     Total
                   </th>
 
-                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                  <th className="px-5 py-4 text-[10px] uppercase tracking-[0.18em] text-muted">
                     Status
                   </th>
 
-                  <th className="px-5 py-4 text-right text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                  <th className="px-5 py-4 text-right text-[10px] uppercase tracking-[0.18em] text-muted">
                     Action
                   </th>
                 </tr>
@@ -644,7 +780,7 @@ useEffect(() => {
                   (order) => (
                     <tr
                       key={order.id}
-                      className="border-b border-black/10 last:border-0 hover:bg-[#fffdfb]"
+                      className="border-b border-line/10 last:border-0 "
                     >
                       <td className="px-5 py-5">
                         <p className="font-serif text-lg">
@@ -659,7 +795,7 @@ useEffect(() => {
                           )}
                         </p>
 
-                        <p className="mt-1 text-xs text-gray-400">
+                        <p className="mt-1 text-xs text-muted">
                           {getCustomerEmail(
                             order
                           )}
@@ -667,7 +803,7 @@ useEffect(() => {
                       </td>
 
                       <td className="px-5 py-5">
-                        <div className="flex items-center gap-2 text-sm text-gray-500">
+                        <div className="flex items-center gap-2 text-sm text-muted">
                           <CalendarDays
                             size={14}
                             strokeWidth={1.4}
@@ -680,7 +816,7 @@ useEffect(() => {
                       </td>
 
                       <td className="px-5 py-5">
-                        <span className="text-sm text-gray-500">
+                        <span className="text-sm text-muted">
                           {getItemCount(
                             order
                           )}
@@ -703,8 +839,8 @@ useEffect(() => {
                               order.status
                             }
                             disabled={
-                              updatingId ===
-                              order.id
+                              updatingId === order.id ||
+                              isFinalOrderStatus(order.status)
                             }
                             onChange={(e) =>
                               handleStatusChange(
@@ -731,11 +867,11 @@ useEffect(() => {
                                 statusStyles[
                                   order.status
                                 ] ||
-                                "bg-gray-50 text-gray-600 border-gray-100"
+                                "bg-cream-deep text-muted border-line"
                               }
                             `}
                           >
-                            {ORDER_STATUSES.map(
+                            {getOrderStatusOptions(order).map(
                               (status) => (
                                 <option
                                   key={status}
@@ -768,13 +904,13 @@ useEffect(() => {
                             items-center
                             gap-2
                             rounded-xl
-                            border border-black/10
+                            border border-line/10
                             px-3.5
                             py-2
                             text-xs
                             transition
-                            hover:border-pink-200
-                            hover:bg-pink-50
+                            hover:border-winter
+                            hover:bg-winter
                           "
                         >
                           <Eye size={15} />
@@ -802,7 +938,7 @@ useEffect(() => {
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.2em] text-gray-400">
+                      <p className="text-[10px] uppercase tracking-[0.2em] text-muted">
                         Order
                       </p>
 
@@ -825,7 +961,7 @@ useEffect(() => {
                           statusStyles[
                             order.status
                           ] ||
-                          "bg-gray-50 text-gray-600 border-gray-100"
+                          "bg-cream-deep text-muted border-line"
                         }
                       `}
                     >
@@ -835,7 +971,7 @@ useEffect(() => {
 
                   <div className="mt-5 grid grid-cols-2 gap-4">
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.16em] text-gray-400">
+                      <p className="text-[10px] uppercase tracking-[0.16em] text-muted">
                         Customer
                       </p>
 
@@ -847,7 +983,7 @@ useEffect(() => {
                     </div>
 
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.16em] text-gray-400">
+                      <p className="text-[10px] uppercase tracking-[0.16em] text-muted">
                         Total
                       </p>
 
@@ -860,11 +996,11 @@ useEffect(() => {
                     </div>
 
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.16em] text-gray-400">
+                      <p className="text-[10px] uppercase tracking-[0.16em] text-muted">
                         Date
                       </p>
 
-                      <p className="mt-1 text-sm text-gray-500">
+                      <p className="mt-1 text-sm text-muted">
                         {formatDate(
                           order.createdAt
                         )}
@@ -872,11 +1008,11 @@ useEffect(() => {
                     </div>
 
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.16em] text-gray-400">
+                      <p className="text-[10px] uppercase tracking-[0.16em] text-muted">
                         Items
                       </p>
 
-                      <p className="mt-1 text-sm text-gray-500">
+                      <p className="mt-1 text-sm text-muted">
                         {getItemCount(
                           order
                         )}
@@ -891,8 +1027,8 @@ useEffect(() => {
                           order.status
                         }
                         disabled={
-                          updatingId ===
-                          order.id
+                          updatingId === order.id ||
+                          isFinalOrderStatus(order.status)
                         }
                         onChange={(e) =>
                           handleStatusChange(
@@ -904,21 +1040,21 @@ useEffect(() => {
                           w-full
                           appearance-none
                           rounded-xl
-                          border border-black/10
-                          bg-white
+                          border border-line/10
+                          bg-cream
                           px-4
                           py-2.5
                           pr-9
                           text-xs
                           outline-none
-                          focus:border-pink-300
+                          focus:border-winter
                           focus:ring-2
-                          focus:ring-pink-100
+                          focus:ring-winter
                           disabled:cursor-not-allowed
                           disabled:opacity-60
                         "
                       >
-                        {ORDER_STATUSES.map(
+                        {getOrderStatusOptions(order).map(
                           (status) => (
                             <option
                               key={status}
@@ -934,7 +1070,7 @@ useEffect(() => {
 
                       <ChevronDown
                         size={14}
-                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
                       />
                     </div>
 
@@ -949,13 +1085,13 @@ useEffect(() => {
                         items-center
                         gap-2
                         rounded-xl
-                        border border-black/10
+                        border border-line/10
                         px-4
                         py-2.5
                         text-xs
                         transition
-                        hover:border-pink-200
-                        hover:bg-pink-50
+                        hover:border-winter
+                        hover:bg-winter
                       "
                     >
                       <Eye size={15} />
@@ -975,7 +1111,7 @@ useEffect(() => {
       ============================== */}
 
       {selectedOrder && (
-        <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-100 flex items-center justify-center bg-espresso/30 p-4 backdrop-blur-sm">
           <div
             className="
               max-h-[90vh]
@@ -983,16 +1119,16 @@ useEffect(() => {
               max-w-2xl
               overflow-y-auto
               rounded-2xl
-              border border-black/10
-              bg-[#fffdfb]
+              border border-line/10
+              bg-cream
               shadow-xl
             "
           >
             {/* Modal Header */}
 
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/10 bg-[#fffdfb] px-5 py-5 sm:px-6">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line/10 bg-cream px-5 py-5 sm:px-6">
               <div>
-                <p className="text-xs uppercase tracking-[0.2em] text-pink-400">
+                <p className="text-xs uppercase tracking-[0.2em] text-muted">
                   Chiro
                 </p>
 
@@ -1009,10 +1145,10 @@ useEffect(() => {
                 className="
                   rounded-full
                   p-2
-                  text-gray-500
+                  text-muted
                   transition
-                  hover:bg-pink-50
-                  hover:text-black
+                  hover:bg-winter
+                  hover:text-espresso
                 "
               >
                 <X size={20} />
@@ -1022,14 +1158,14 @@ useEffect(() => {
             <div className="space-y-6 p-5 sm:p-6">
               {/* Customer */}
 
-              <div className="rounded-2xl border border-black/10 bg-white p-5">
+              <div className="rounded-2xl border border-line/90 bg-white/60 p-5">
                 <div className="flex items-center gap-2">
                   <User
                     size={16}
                     strokeWidth={1.4}
                   />
 
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-gray-400">
+                  <p className="text-[10px] uppercase tracking-[0.22em] text-muted">
                     Customer
                   </p>
                 </div>
@@ -1041,14 +1177,14 @@ useEffect(() => {
                     )}
                   </p>
 
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-1 text-sm text-muted">
                     {getCustomerEmail(
                       selectedOrder
                     )}
                   </p>
 
                   {selectedOrder.phone && (
-                    <div className="mt-3 flex items-center gap-2 text-sm text-gray-500">
+                    <div className="mt-3 flex items-center gap-2 text-sm text-muted">
                       <Phone
                         size={14}
                         strokeWidth={1.4}
@@ -1062,10 +1198,10 @@ useEffect(() => {
 
               {/* Order Info */}
 
-              <div className="rounded-2xl border border-black/10 bg-white p-5">
+              <div className="rounded-2xl border border-line/90 bg-white/60 p-5">
                 <div className="grid gap-5 sm:grid-cols-3">
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                    <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
                       Date
                     </p>
 
@@ -1077,7 +1213,7 @@ useEffect(() => {
                   </div>
 
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                    <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
                       Items
                     </p>
 
@@ -1089,7 +1225,7 @@ useEffect(() => {
                   </div>
 
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.18em] text-gray-400">
+                    <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
                       Total
                     </p>
 
@@ -1102,17 +1238,60 @@ useEffect(() => {
                   </div>
                 </div>
               </div>
+              {/* Payment & Delivery */}
 
+              <div className="rounded-2xl border border-line/90 bg-white/60 p-5">
+                <div className="grid gap-5 sm:grid-cols-3">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+                      Payment
+                    </p>
+
+                    <p className="mt-2 text-sm">
+                      {getPaymentLabel(selectedOrder)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+                      Delivery
+                    </p>
+
+                    <p className="mt-2 text-sm">
+                      {getDeliveryLabel(selectedOrder)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+                      Shipping fee
+                    </p>
+
+                    <p className="mt-2 text-sm">
+                      {Number(selectedOrder.shippingFee ?? 0) === 0
+                        ? "Free"
+                        : `$${Number(selectedOrder.shippingFee).toFixed(2)}`}
+                    </p>
+                  </div>
+                </div>
+
+                {selectedOrder.paymentMethod === "ABA" && (
+                  <p className="mt-4 rounded-xl bg-cream-deep px-4 py-3 text-xs leading-5 text-espresso/55">
+                    ABA order: check your ABA app and make sure the
+                    payment arrived before you confirm this order.
+                  </p>
+                )}
+              </div>
               {/* Items */}
 
-              <div className="rounded-2xl border border-black/10 bg-white p-5">
+              <div className="rounded-2xl border border-line/90 bg-white/60 p-5">
                 <div className="mb-4 flex items-center gap-2">
                   <ShoppingBag
                     size={16}
                     strokeWidth={1.4}
                   />
 
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-gray-400">
+                  <p className="text-[10px] uppercase tracking-[0.22em] text-muted">
                     Order Items
                   </p>
                 </div>
@@ -1122,7 +1301,7 @@ useEffect(() => {
                     (item) => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between gap-4 rounded-xl bg-[#faf9f7] p-3"
+                        className="flex items-center justify-between gap-4 rounded-xl bg-espresso/10 p-3"
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           {item.product?.image ? (
@@ -1138,10 +1317,10 @@ useEffect(() => {
                               className="h-12 w-12 shrink-0 rounded-lg object-cover"
                             />
                           ) : (
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-pink-50">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-winter">
                               <ShoppingBag
                                 size={16}
-                                className="text-pink-300"
+                                className="text-muted"
                               />
                             </div>
                           )}
@@ -1153,7 +1332,7 @@ useEffect(() => {
                                 "Product"}
                             </p>
 
-                            <p className="mt-1 text-xs text-gray-400">
+                            <p className="mt-1 text-xs text-muted">
                               Qty:{" "}
                               {
                                 item.quantity
@@ -1179,25 +1358,25 @@ useEffect(() => {
 
               {/* Shipping */}
 
-              <div className="rounded-2xl border border-black/10 bg-white p-5">
+              <div className="rounded-2xl border border-line/90 bg-white/60 p-5">
                 <div className="flex items-center gap-2">
                   <MapPin
                     size={16}
                     strokeWidth={1.4}
                   />
 
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-gray-400">
+                  <p className="text-[10px] uppercase tracking-[0.22em] text-muted">
                     Shipping Information
                   </p>
                 </div>
 
-                <p className="mt-4 text-sm leading-6 text-gray-600">
+                <p className="mt-4 text-sm leading-6 text-muted">
                   {selectedOrder.shippingAddress ||
                     "No shipping address"}
                 </p>
 
                 {selectedOrder.phone && (
-                  <div className="mt-3 flex items-center gap-2 text-sm text-gray-500">
+                  <div className="mt-3 flex items-center gap-2 text-sm text-muted">
                     <Phone
                       size={14}
                       strokeWidth={1.4}
@@ -1210,7 +1389,7 @@ useEffect(() => {
 
               {/* Status */}
 
-              <div className="border-t border-black/10 pt-5">
+              <div className="border-t border-line/10 pt-5">
                 <label className="mb-2 block text-sm font-medium">
                   Order Status
                 </label>
@@ -1221,8 +1400,8 @@ useEffect(() => {
                       selectedOrder.status
                     }
                     disabled={
-                      updatingId ===
-                      selectedOrder.id
+                      updatingId === selectedOrder.id ||
+                      isFinalOrderStatus(selectedOrder.status)
                     }
                     onChange={(e) =>
                       handleStatusChange(
@@ -1234,22 +1413,21 @@ useEffect(() => {
                       w-full
                       appearance-none
                       rounded-xl
-                      border border-black/10
-                      bg-white
+                      border border-line/90
+                      bg-white/60
                       px-4
                       py-3
                       pr-10
                       text-sm
                       outline-none
                       transition
-                      focus:border-pink-300
-                      focus:ring-2
-                      focus:ring-pink-100
+                      focus:border-espresso/50
+                      focus:ring-espresso/50
                       disabled:cursor-not-allowed
                       disabled:opacity-60
                     "
                   >
-                    {ORDER_STATUSES.map(
+                    {getOrderStatusOptions(selectedOrder).map(
                       (status) => (
                         <option
                           key={status}
@@ -1263,13 +1441,13 @@ useEffect(() => {
 
                   <ChevronDown
                     size={16}
-                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400"
+                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted"
                   />
                 </div>
 
                 {updatingId ===
                   selectedOrder.id && (
-                  <div className="mt-3 flex items-center gap-2 text-xs text-gray-400">
+                  <div className="mt-3 flex items-center gap-2 text-xs text-muted">
                     <Loader2
                       size={14}
                       className="animate-spin"

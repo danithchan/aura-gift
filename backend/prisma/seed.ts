@@ -1,76 +1,53 @@
-import "dotenv/config";
-import { PrismaClient } from "../src/generated/client";
-import { PrismaPg } from "@prisma/adapter-pg";
+import {
+  Request,
+  Response,
+  NextFunction,
+} from "express";
 
-const connectionString = process.env.DATABASE_URL;
+import { ZodSchema } from "zod";
 
-if (!connectionString) {
-  throw new Error("DATABASE_URL is not defined");
-}
+export const validate = (
+  schema: ZodSchema
+) => {
+  return (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ) => {
+    const result =
+      schema.safeParse(req.body);
 
-const adapter = new PrismaPg({
-  connectionString,
-});
+    if (!result.success) {
+      // IMPORTANT: never log req.body here.
+      // It can contain passwords. Log only field names and messages.
+      console.warn(
+        `⚠️ Validation failed: ${req.method} ${req.originalUrl}`,
+        result.error.issues.map(
+          (issue) =>
+            `${issue.path.join(".")}: ${issue.message}`
+        )
+      );
 
-const prisma = new PrismaClient({
-  adapter,
-});
+      return res.status(400).json({
+        message: "Validation failed.",
 
-async function main() {
-  const categories = [
-    {
-      name: "Birthday Gifts",
-      description: "Gifts for birthday celebrations",
-    },
-    {
-      name: "Anniversary Gifts",
-      description: "Special gifts for anniversary celebrations",
-    },
-    {
-      name: "Personalized Gifts",
-      description: "Custom gifts made especially for someone special",
-    },
-    {
-      name: "Holiday Gift",
-      description: "Special gifts for holidays and celebrations",
-    },
-    {
-      name: "Gifts for Her",
-      description: "Thoughtful gift ideas for women",
-    },
-    {
-      name: "Gifts for Him",
-      description: "Thoughtful gift ideas for men",
-    },
-    {
-      name: "Jewelry & Accessories",
-      description: "Beautiful jewelry and stylish accessories",
-    },
-  ];
+        errors: result.error.issues.map(
+          (issue) => ({
+            field:
+              issue.path.join("."),
 
-  for (const category of categories) {
-    await prisma.category.upsert({
-      where: {
-        name: category.name,
-      },
-      update: {
-        description: category.description,
-      },
-      create: {
-        name: category.name,
-        description: category.description,
-      },
-    });
-  }
+            message:
+              issue.message,
 
-  console.log("✅ 7 categories are ready!");
-}
+            code:
+              issue.code,
+          })
+        ),
+      });
+    }
 
-main()
-  .catch((error) => {
-    console.error("❌ Seed failed:", error);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+    req.body = result.data;
+
+    next();
+  };
+};

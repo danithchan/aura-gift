@@ -4,6 +4,10 @@ import {
 } from "express";
 
 import prisma from "../lib/prisma";
+import {
+  createPaginationMetadata,
+  parsePaginationRequest,
+} from "../utils/pagination";
 
 // ==========================================
 // PARSE ID
@@ -58,6 +62,103 @@ export const getProducts = async (
     return res.status(500).json({
       message:
         "Failed to get products",
+    });
+  }
+};
+
+export const getAdminProducts = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const request = parsePaginationRequest(
+      req.query,
+      20,
+    );
+    const search =
+      typeof req.query.search === "string"
+        ? req.query.search.trim()
+        : "";
+    const where = search
+      ? {
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: "insensitive" as const,
+              },
+            },
+            {
+              category: {
+                is: {
+                  name: {
+                    contains: search,
+                    mode: "insensitive" as const,
+                  },
+                },
+              },
+            },
+          ],
+        }
+      : {};
+
+    const [
+      totalRecords,
+      totalProducts,
+      inStockProducts,
+      outOfStockProducts,
+    ] = await Promise.all([
+      prisma.product.count({ where }),
+      prisma.product.count(),
+      prisma.product.count({
+        where: {
+          stock: {
+            gt: 0,
+          },
+        },
+      }),
+      prisma.product.count({
+        where: {
+          stock: 0,
+        },
+      }),
+    ]);
+    const pagination = createPaginationMetadata(
+      request,
+      totalRecords,
+    );
+    const products = await prisma.product.findMany({
+      where,
+      include: {
+        category: true,
+      },
+      orderBy: [
+        { createdAt: "desc" },
+        { id: "desc" },
+      ],
+      skip:
+        (pagination.page - 1) *
+        pagination.pageSize,
+      take: pagination.pageSize,
+    });
+
+    return res.json({
+      data: products,
+      pagination,
+      summary: {
+        totalProducts,
+        inStockProducts,
+        outOfStockProducts,
+      },
+    });
+  } catch (error) {
+    console.error(
+      "Get admin products error:",
+      error
+    );
+
+    return res.status(500).json({
+      message: "Failed to get products",
     });
   }
 };
@@ -349,12 +450,20 @@ export const deleteProduct =
       // CHECK CART ITEMS
       // ========================================
 
-      const cartItemCount =
-        await prisma.cartItem.count({
-          where: {
-            productId: id,
-          },
-        });
+      const [cartItemCount, orderItemCount] =
+        await Promise.all([
+          prisma.cartItem.count({
+            where: {
+              productId: id,
+            },
+          }),
+
+          prisma.orderItem.count({
+            where: {
+              productId: id,
+            },
+          }),
+        ]);
 
       if (cartItemCount > 0) {
         return res.status(409).json({
@@ -362,17 +471,6 @@ export const deleteProduct =
             "This product cannot be deleted because it is currently in a customer's cart.",
         });
       }
-
-      // ========================================
-      // CHECK ORDER ITEMS
-      // ========================================
-
-      const orderItemCount =
-        await prisma.orderItem.count({
-          where: {
-            productId: id,
-          },
-        });
 
       if (orderItemCount > 0) {
         return res.status(409).json({

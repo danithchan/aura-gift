@@ -6,13 +6,13 @@ interface AdminHeaderProps {
 
 const AdminHeader = ({ onMenuClick }: AdminHeaderProps) => {
   return (
-    <header className="sticky top-0 z-30 border-b border-black/10 bg-[#fffdfb]/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-line bg-cream/95 text-espresso backdrop-blur">
       <div className="flex h-20 items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Left */}
         <div className="flex items-center gap-3">
           <button
             onClick={onMenuClick}
-            className="rounded-xl p-2 text-gray-600 transition hover:bg-pink-50 hover:text-black lg:hidden"
+            className="rounded-xl p-2 text-muted transition hover:bg-winter hover:text-espresso lg:hidden"
           >
             <Menu size={22} />
           </button>
@@ -29,9 +29,9 @@ const AdminHeader = ({ onMenuClick }: AdminHeaderProps) => {
           {/* Search */}
           <button
             className="
-              hidden rounded-full border border-black/10
-              p-2.5 text-gray-500 transition
-              hover:border-pink-200 hover:bg-pink-50
+              hidden rounded-full border border-line
+              p-2.5 text-muted transition
+              hover:border-winter hover:bg-winter hover:text-espresso
               sm:block
             "
           >
@@ -42,21 +42,21 @@ const AdminHeader = ({ onMenuClick }: AdminHeaderProps) => {
           <button
             className="
               flex items-center gap-2 rounded-full
-              border border-black/10 bg-white
+              border border-line bg-white
               px-3 py-2 transition
-              hover:border-pink-200
+              hover:border-winter hover:bg-winter/40
             "
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-pink-100">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-espresso text-cream">
               <UserRound size={16} />
             </div>
 
             <div className="hidden text-left sm:block">
-              <p className="text-xs font-medium text-black">
+              <p className="text-xs font-medium text-espresso">
                 Admin
               </p>
 
-              <p className="text-[10px] text-gray-400">
+              <p className="text-[10px] text-muted">
                 Administrator
               </p>
             </div>

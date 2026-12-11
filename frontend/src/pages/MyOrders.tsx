@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -13,7 +13,12 @@ import {
 } from "lucide-react";
 
 import { getMyOrders } from "../api/order.api";
+import type { PaginationMetadata } from "../api/pagination";
 import Navbar from "../components/Navbar";
+import { PaginationControls } from "../components/PaginationControls";
+import { useVisibilityPolling } from "../hooks/useVisibilityPolling";
+
+const ORDERS_PAGE_SIZE = 10;
 
 interface OrderItem {
   id: number;
@@ -33,43 +38,65 @@ interface Order {
   shippingAddress?: string | null;
   phone?: string | null;
   createdAt: string;
+   shippingFee?: number | string;
+  paymentMethod?: string;
+  deliveryArea?: string | null;
   items?: OrderItem[];
 }
+const paymentLabel = (order: Order) =>
+  order.paymentMethod === "ABA" ? "ABA QR" : "Cash on delivery";
 
+const deliveryLabel = (order: Order) =>
+  order.deliveryArea === "PROVINCE" ? "Province" : "Phnom Penh";
+
+const shippingLabel = (order: Order) =>
+  Number(order.shippingFee ?? 0) === 0
+    ? "Free"
+    : `$${Number(order.shippingFee).toFixed(2)}`;
 function MyOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] =
+    useState<PaginationMetadata>({
+      page: 1,
+      pageSize: ORDERS_PAGE_SIZE,
+      totalRecords: 0,
+      totalPages: 0,
+    });
 
-  const loadOrders = useCallback(async () => {
+  const loadOrders = useCallback(async (signal: AbortSignal) => {
     try {
       setError("");
 
-      const data = await getMyOrders();
+      const result = await getMyOrders<Order>(
+        signal,
+        { page, pageSize: ORDERS_PAGE_SIZE },
+      );
 
-      setOrders(Array.isArray(data) ? data : []);
+      if (signal.aborted) return;
+      setOrders(result.data);
+      setPagination(result.pagination);
+      if (result.pagination.page !== page) {
+        setPage(result.pagination.page);
+      }
     } catch (error) {
+      if (signal.aborted) return;
+
       console.error("Failed to load orders:", error);
 
       setError(
         "Failed to load your orders. Please try again."
       );
     } finally {
-      setLoading(false);
+      if (!signal.aborted) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [page]);
 
-  useEffect(() => {
-    loadOrders();
-
-    const interval = setInterval(() => {
-      loadOrders();
-    }, 10000);
-
-    return () => {
-      clearInterval(interval);
-    };
-  }, [loadOrders]);
+  useVisibilityPolling(loadOrders, 30_000);
 
   /* =========================
      Loading
@@ -77,7 +104,7 @@ function MyOrders() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#faf9f7] text-black">
+      <div className="min-h-screen bg-cream text-black">
         <Navbar />
 
         <div className="flex min-h-[60vh] flex-col items-center justify-center px-6">
@@ -98,7 +125,7 @@ function MyOrders() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf9f7] text-black">
+    <div className="min-h-screen bg-cream text-black">
       <Navbar />
 
       <main className="mx-auto max-w-7xl px-6 py-12 sm:py-16">
@@ -132,7 +159,7 @@ function MyOrders() {
 
             <Link
               to="/"
-              className="group flex w-fit items-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-medium transition hover:bg-black hover:text-white"
+              className="group flex w-fit items-center gap-2 rounded-full border border-black/10 bg-espresso text-cream px-5 py-3 text-sm font-medium transition hover:bg-winter hover:text-espresso"
             >
               <ArrowLeft
                 size={16}
@@ -180,7 +207,7 @@ function MyOrders() {
 
             <Link
               to="/"
-              className="mt-7 inline-flex items-center gap-2 rounded-full bg-black px-6 py-3.5 text-sm font-medium text-white transition hover:bg-black/80"
+              className="mt-7 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-medium text-white transition hover:bg-black/80"
             >
               Start Shopping
 
@@ -331,7 +358,6 @@ function MyOrders() {
                 {/* =========================
                     Shipping Information
                 ========================= */}
-
                 {order.shippingAddress && (
                   <>
                     <div className="border-t border-black/10" />
@@ -363,11 +389,33 @@ function MyOrders() {
                             <span>{order.phone}</span>
                           </div>
                         )}
+
+                        <div className="mt-5 space-y-2 border-t border-black/10 pt-4 text-xs text-black/55">
+                          <div className="flex items-center justify-between">
+                            <span>Payment</span>
+                            <span className="font-medium text-black/70">
+                              {paymentLabel(order)}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between">
+                            <span>Delivery</span>
+                            <span className="font-medium text-black/70">
+                              {deliveryLabel(order)}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between">
+                            <span>Shipping fee</span>
+                            <span className="font-medium text-black/70">
+                              {shippingLabel(order)}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </>
                 )}
-
                 {/* =========================
                     View Details
                 ========================= */}
@@ -376,7 +424,7 @@ function MyOrders() {
                   <div className="flex justify-end">
                     <Link
                       to={`/orders/${order.id}`}
-                      className="group inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-5 py-2.5 text-xs font-medium transition hover:bg-black hover:text-white"
+                      className="group inline-flex items-center gap-2 rounded-full border border-black/10 bg-espresso text-cream px-5 py-2.5 text-xs font-medium transition hover:bg-winter hover:text-espresso sm:text-sm"
                     >
                       <Eye
                         size={15}
@@ -391,55 +439,25 @@ function MyOrders() {
             ))}
           </div>
         )}
-
-        {/* =========================
-            Bottom CTA
-        ========================= */}
-
         {orders.length > 0 && (
-          <div className="mt-10 overflow-hidden rounded-3xl bg-black p-7 text-white sm:p-10">
-            <div className="flex flex-col justify-between gap-7 sm:flex-row sm:items-center">
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.3em] text-white/40">
-                  Keep gifting
-                </p>
-
-                <h2 className="mt-3 font-serif text-3xl">
-                  Find something special.
-                </h2>
-
-                <p className="mt-2 max-w-md text-sm leading-6 text-white/45">
-                  Discover more thoughtful gifts for the
-                  people who mean the most to you.
-                </p>
-              </div>
-
-              <Link
-                to="/"
-                className="flex w-fit items-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-medium text-black transition hover:bg-white/85"
-              >
-                Shop Gifts
-
-                <ArrowLeft
-                  size={16}
-                  strokeWidth={1.5}
-                  className="rotate-180"
-                />
-              </Link>
-            </div>
+          <div className="mt-6 rounded-2xl border border-black/10 bg-white">
+            <PaginationControls
+              pagination={pagination}
+              onPageChange={setPage}
+            />
           </div>
         )}
       </main>
 
       {/* Footer */}
 
-      <footer className="border-t border-black/10 bg-white px-6 py-7">
+      <footer className="border-t border-black/10 bg-espresso px-6 py-7">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 sm:flex-row">
-          <p className="font-serif text-lg">
+          <p className="font-serif text-lg text-cream/70">
             chiro
           </p>
 
-          <p className="text-xs text-black/40">
+          <p className="text-xs text-cream/70">
             © {new Date().getFullYear()} Chiro. All rights reserved.
           </p>
         </div>

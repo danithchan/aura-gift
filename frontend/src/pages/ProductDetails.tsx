@@ -13,14 +13,15 @@ import { addToCart } from "../api/cart.api";
 
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
-
+import { useToast } from "../context/ToastContext";
 import Navbar from "../components/Navbar";
-
+import { usePromotions } from "../context/PromotionContext";
+import { getDiscountPercent, getDiscountedPrice } from "../utils/promotion";
 function ProductDetails() {
   const { id } = useParams();
   const { user } = useAuth();
   const { refreshCart } = useCart();
-
+const { showToast } = useToast();
   const [product, setProduct] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
@@ -29,56 +30,67 @@ function ProductDetails() {
   // LOAD PRODUCT
   // =========================
   useEffect(() => {
+    const controller = new AbortController();
+
     const loadProduct = async () => {
       try {
         if (!id) return;
 
-        const data = await getProductById(Number(id));
+        const data = await getProductById(
+          Number(id),
+          controller.signal
+        );
+
+        if (controller.signal.aborted) return;
         setProduct(data);
       } catch (error) {
-        console.error("Failed to load product:", error);
+        if (!controller.signal.aborted) {
+          console.error("Failed to load product:", error);
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
-    loadProduct();
+    void loadProduct();
+
+    return () => controller.abort();
   }, [id]);
 
   // =========================
   // ADD TO CART
   // =========================
   const handleAddToCart = async () => {
-    if (!user) {
-      alert("Please login first.");
-      return;
-    }
+  if (!user) {
+    showToast("Please login first.", "error");
+    return;
+  }
 
-    if (!product) return;
+  if (!product) return;
 
-    try {
-      setAdding(true);
-
-      await addToCart(product.id, 1);
-      await refreshCart();
-
-      alert(`${product.name} added to cart! 🛒`);
-    } catch (error: any) {
-      alert(
-        error?.response?.data?.message ||
-          "Failed to add product to cart.",
-      );
-    } finally {
-      setAdding(false);
-    }
-  };
-
+  try {
+    setAdding(true);
+    await addToCart(product.id, 1);
+    await refreshCart();
+    showToast(`${product.name} added to cart.`);
+  } catch (error: any) {
+    showToast(
+      error?.response?.data?.message || "Failed to add product to cart.",
+      "error"
+    );
+  } finally {
+    setAdding(false);
+  }
+};
+  const { getDiscountFor } = usePromotions();
   // =========================
   // LOADING
   // =========================
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#faf9f7] text-black">
+      <div className="min-h-screen bg-cream text-black">
         <Navbar />
 
         <div className="flex min-h-[70vh] items-center justify-center px-6">
@@ -108,7 +120,7 @@ function ProductDetails() {
   // =========================
   if (!product) {
     return (
-      <div className="min-h-screen bg-[#faf9f7] text-black">
+      <div className="min-h-screen bg-cream text-black">
         <Navbar />
 
         <main className="flex min-h-[70vh] items-center justify-center px-6">
@@ -153,9 +165,13 @@ function ProductDetails() {
   }
 
   const isInStock = product.stock > 0;
-
+  const activeDiscount = getDiscountFor(product.id);
+  const originalPrice = Number(product.price);
+  const percent = getDiscountPercent(activeDiscount);
+  const finalPrice = getDiscountedPrice(originalPrice, activeDiscount);
+  const hasDiscount = percent > 0 && finalPrice < originalPrice;
   return (
-    <div className="min-h-screen bg-[#faf9f7] text-black">
+    <div className="min-h-screen bg-cream text-black">
       {/* =========================
           NAVBAR
       ========================= */}
@@ -164,7 +180,7 @@ function ProductDetails() {
       {/* =========================
           PRODUCT DETAILS
       ========================= */}
-      <main className="mx-auto max-w-7xl px-6 py-12 sm:px-8 lg:px-10">
+      <main className="mx-auto max-w-7xl px-6 py-12 sm:px-8 lg:px-10 bg-cream">
         {/* Back */}
         <Link
           to="/"
@@ -183,7 +199,7 @@ function ProductDetails() {
               LEFT - IMAGE
           ========================= */}
           <div>
-            <div className="relative overflow-hidden bg-[#f0eeeb]">
+            <div className="relative overflow-hidden bg-cream">
               {/* Decorative circles */}
               <div className="pointer-events-none absolute -right-20 -top-20 z-10 h-64 w-64 rounded-full border border-black/10" />
 
@@ -213,7 +229,7 @@ function ProductDetails() {
                 <div className="flex items-center justify-between bg-white/90 px-5 py-4 backdrop-blur-md">
                   <div>
                     <p className="text-[9px] uppercase tracking-[0.2em] text-black/40">
-                      Aura Gift
+                      Chiro
                     </p>
 
                     <p className="mt-1 font-serif text-lg italic">
@@ -239,7 +255,7 @@ function ProductDetails() {
               <span className="h-px w-8 bg-black" />
 
               <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-black/50">
-                Aura Gift Collection
+                Chiro Collection
               </p>
             </div>
 
@@ -249,9 +265,21 @@ function ProductDetails() {
             </h1>
 
             {/* Price */}
-            <p className="mt-7 font-serif text-3xl">
-              ${Number(product.price).toFixed(2)}
-            </p>
+                        <div className="mt-7 flex flex-wrap items-baseline gap-x-4 gap-y-2">
+              <p className="font-serif text-3xl">${finalPrice.toFixed(2)}</p>
+
+              {hasDiscount && (
+                <>
+                  <p className="text-lg text-muted line-through">
+                    ${originalPrice.toFixed(2)}
+                  </p>
+
+                  <span className="rounded-full bg-espresso px-3 py-1 text-xs font-semibold text-cream">
+                    −{percent}%
+                  </span>
+                </>
+              )}
+            </div>
 
             {/* Description */}
             <div className="mt-7 max-w-xl border-t border-black/10 pt-7">
@@ -261,7 +289,7 @@ function ProductDetails() {
 
               <p className="mt-4 text-sm leading-7 text-black/55">
                 {product.description ||
-                  "A special gift thoughtfully selected by Aura Gift."}
+                  "A special gift thoughtfully selected by Chiro."}
               </p>
             </div>
 
@@ -270,14 +298,14 @@ function ProductDetails() {
               <div
                 className={`flex h-8 w-8 items-center justify-center rounded-full ${
                   isInStock
-                    ? "bg-black"
+                    ? "bg-[#93ddde9c] text-espresso"
                     : "bg-red-50"
                 }`}
               >
                 {isInStock ? (
                   <Check
                     size={14}
-                    className="text-white"
+                    className="text-espresso"
                   />
                 ) : (
                   <span className="h-2 w-2 rounded-full bg-red-400" />
@@ -312,7 +340,7 @@ function ProductDetails() {
                 type="button"
                 onClick={handleAddToCart}
                 disabled={!isInStock || adding}
-                className="group flex w-full items-center justify-between bg-black px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-white transition-all duration-300 hover:bg-black/80 disabled:cursor-not-allowed disabled:bg-black/20"
+                className="group flex w-full items-center rounded-2xl justify-between bg-espresso px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-cream transition-all duration-300 hover:bg-winter hover:text-espresso disabled:cursor-not-allowed disabled:bg-black/20"
               >
                 <span>
                   {adding
@@ -331,7 +359,7 @@ function ProductDetails() {
               {/* View Cart */}
               <Link
                 to="/cart"
-                className="group flex w-full items-center justify-between border border-black/15 bg-white px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-black transition-all duration-300 hover:border-black hover:bg-black hover:text-white"
+                className="group flex w-full items-center rounded-2xl justify-between border border-black/15 bg-white px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-black transition-all duration-300 hover:border-black hover:bg-espresso hover:text-cream"
               >
                 <span>View Shopping Bag</span>
 
@@ -376,60 +404,22 @@ function ProductDetails() {
           </div>
         </div>
       </main>
-
-      {/* =========================
-          CTA
-      ========================= */}
-      <section className="mt-10 bg-black px-6 py-20 text-white sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-5xl text-center">
-          <p className="mb-5 text-[10px] font-semibold uppercase tracking-[0.3em] text-white/40">
-            A little something special
-          </p>
-
-          <h2 className="font-serif text-4xl leading-tight tracking-[-0.03em] sm:text-6xl">
-            Gifts made for
-            <br />
-            <span className="italic font-normal">
-              beautiful moments.
-            </span>
-          </h2>
-
-          <p className="mx-auto mt-6 max-w-xl text-sm leading-7 text-white/45">
-            Find something thoughtful for birthdays,
-            anniversaries, celebrations, and every special
-            moment in between.
-          </p>
-
-          <Link
-            to="/"
-            className="group mt-8 inline-flex items-center gap-4 border border-white/25 px-7 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] transition-all duration-300 hover:bg-white hover:text-black"
-          >
-            Explore More Gifts
-
-            <ArrowRight
-              size={15}
-              className="transition-transform duration-300 group-hover:translate-x-1"
-            />
-          </Link>
-        </div>
-      </section>
-
       {/* =========================
           FOOTER
       ========================= */}
-      <footer className="bg-white px-6 py-10 sm:px-8 lg:px-10">
+      <footer className="bg-espresso px-6 py-10 sm:px-8 lg:px-10">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 border-t border-black/10 pt-8 sm:flex-row sm:items-center">
           <div>
-            <h3 className="font-serif text-2xl">
+            <h3 className="font-serif text-2xl text-cream">
               chiro
             </h3>
 
-            <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-black/40">
+            <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-cream/70">
               Thoughtful gifts · Beautiful moments
             </p>
           </div>
 
-          <p className="text-[10px] uppercase tracking-[0.15em] text-black/40">
+          <p className="text-[10px] uppercase tracking-[0.15em] text-cream/70">
             © {new Date().getFullYear()} chiro. All rights
             reserved.
           </p>

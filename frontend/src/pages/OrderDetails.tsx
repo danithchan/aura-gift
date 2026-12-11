@@ -1,6 +1,6 @@
 import {
   useCallback,
-  useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -25,8 +25,10 @@ import {
   XCircle,
 } from "lucide-react";
 
-import { getOrderById } from "../api/order.api";
+import {cancelMyOrder, getOrderById } from "../api/order.api";
 import Navbar from "../components/Navbar";
+import { useVisibilityPolling } from "../hooks/useVisibilityPolling";
+
 
 interface OrderItem {
   id: number;
@@ -48,6 +50,10 @@ interface Order {
   phone?: string | null;
   createdAt: string;
   updatedAt?: string;
+    shippingFee?: number | string;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  deliveryArea?: string | null;
   items?: OrderItem[];
 }
 
@@ -95,27 +101,40 @@ function OrderDetails() {
   const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState("");
-
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const requestGenerationRef = useRef(0);
   /*
   =========================
   Load Order
   =========================
   */
 
-  const loadOrder = useCallback(async () => {
+  const loadOrder = useCallback(async (signal?: AbortSignal) => {
+    const requestGeneration =
+      ++requestGenerationRef.current;
+    const isCurrentRequest = () =>
+      !signal?.aborted &&
+      requestGeneration === requestGenerationRef.current;
+
     if (!id) {
-      setError("Order not found.");
-      setLoading(false);
+      if (isCurrentRequest()) {
+        setError("Order not found.");
+        setLoading(false);
+      }
       return;
     }
 
     try {
       setError("");
 
-      const data = await getOrderById(Number(id));
+      const data = await getOrderById(Number(id), signal);
 
+      if (!isCurrentRequest()) return;
       setOrder(data);
     } catch (error) {
+      if (!isCurrentRequest()) return;
+
       console.error(
         "Failed to load order:",
         error
@@ -125,7 +144,9 @@ function OrderDetails() {
         "Failed to load this order. Please try again."
       );
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) {
+        setLoading(false);
+      }
     }
   }, [id]);
 
@@ -135,17 +156,7 @@ function OrderDetails() {
   =========================
   */
 
-  useEffect(() => {
-    loadOrder();
-
-    const interval = setInterval(() => {
-      loadOrder();
-    }, 10000);
-
-    return () => {
-      clearInterval(interval);
-    };
-  }, [loadOrder]);
+  useVisibilityPolling(loadOrder, 30_000);
 
   /*
   =========================
@@ -155,7 +166,7 @@ function OrderDetails() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#faf9f7] text-black">
+      <div className="min-h-screen bg-cream text-black">
         <Navbar />
 
         <div className="flex min-h-[60vh] flex-col items-center justify-center px-6">
@@ -242,7 +253,43 @@ function OrderDetails() {
 
   const isCancelled =
     currentStatus === "CANCELLED";
+  const shippingFee = Number(order.shippingFee ?? 0);
+  const itemsTotal = totalAmount - shippingFee;
 
+  // Customers can cancel only COD orders that are still PENDING
+  const canCancel =
+    currentStatus === "PENDING" &&
+    order.paymentMethod === "COD" &&
+    order.paymentStatus === "UNPAID";
+
+  const isAbaOrder = order.paymentMethod === "ABA";
+
+  const handleCancel = async () => {
+    if (cancelling) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to cancel this order?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setCancelling(true);
+      setCancelError("");
+
+      await cancelMyOrder(order.id);
+      await loadOrder();
+    } catch (err: any) {
+      console.error("Failed to cancel order:", err);
+
+      setCancelError(
+        err?.response?.data?.message ||
+          "Failed to cancel this order. Please try again."
+      );
+    } finally {
+      setCancelling(false);
+    }
+  };
   /*
   =========================
   Render
@@ -361,19 +408,19 @@ function OrderDetails() {
           </div>
 
           {isCancelled ? (
-            <div className="rounded-2xl bg-[#f3f1ee] p-5">
-              <div className="flex items-center gap-3">
+            <div className="rounded-2xl bg-[rgba(247,25,25,0.8)] p-5">
+              <div className="flex items-center gap-3 text-white">
                 <XCircle
                   size={18}
                   strokeWidth={1.4}
                 />
 
                 <div>
-                  <p className="text-sm font-medium">
+                  <p className="text-sm font-medium text-white">
                     Order Cancelled
                   </p>
 
-                  <p className="mt-1 text-xs text-black/45">
+                  <p className="mt-1 text-xs text-white">
                     This order has been cancelled.
                   </p>
                 </div>
@@ -456,7 +503,43 @@ function OrderDetails() {
             </div>
           )}
         </div>
+        {/* =========================
+            Cancel Order
+        ========================= */}
 
+        {canCancel && (
+          <div className="mb-6 rounded-3xl border border-black/10 bg-white p-6 sm:p-7">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-sm font-medium">Changed your mind?</p>
+
+                <p className="mt-1 text-xs text-black/45">
+                  You can cancel this order until it is confirmed.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCancel}
+                disabled={cancelling}
+                className="inline-flex w-fit items-center gap-2 rounded-full border border-black/15 px-5 py-2.5 text-xs font-medium transition hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <XCircle size={15} strokeWidth={1.5} />
+                {cancelling ? "Cancelling..." : "Cancel order"}
+              </button>
+            </div>
+
+            {cancelError && (
+              <p className="mt-3 text-xs text-red-500">{cancelError}</p>
+            )}
+          </div>
+        )}
+
+        {isAbaOrder && currentStatus === "PENDING" && (
+          <div className="mb-6 rounded-3xl bg-[#f3f1ee] p-5 text-xs leading-5 text-black/55">
+            To cancel an ABA order, please contact us.
+          </div>
+        )}
         {/* =========================
             Main Grid
         ========================= */}
@@ -550,7 +633,7 @@ function OrderDetails() {
           ========================= */}
 
           <aside className="space-y-6">
-            {/* Total */}
+                       {/* Total */}
 
             <div className="rounded-3xl border border-black/10 bg-white p-6 sm:p-7">
               <p className="text-[10px] uppercase tracking-[0.22em] text-black/40">
@@ -563,27 +646,40 @@ function OrderDetails() {
 
               <div className="mt-6 border-t border-black/10 pt-5">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-black/45">
-                    Items
-                  </span>
+                  <span className="text-black/45">Items</span>
 
                   <span>
                     {order.items?.reduce(
-                      (total, item) =>
-                        total +
-                        item.quantity,
+                      (total, item) => total + item.quantity,
                       0
                     ) || 0}
                   </span>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between text-sm">
-                  <span className="text-black/45">
-                    Status
-                  </span>
+                  <span className="text-black/45">Status</span>
 
                   <span className="text-xs uppercase tracking-wider">
                     {order.status}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between text-sm">
+                  <span className="text-black/45">Subtotal</span>
+                  <span>${itemsTotal.toFixed(2)}</span>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between text-sm">
+                  <span className="text-black/45">Shipping</span>
+                  <span>
+                    {shippingFee === 0 ? "Free" : `$${shippingFee.toFixed(2)}`}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between text-sm">
+                  <span className="text-black/45">Payment</span>
+                  <span className="text-xs uppercase tracking-wider">
+                    {order.paymentMethod === "ABA" ? "ABA QR" : "Cash on delivery"}
                   </span>
                 </div>
               </div>
@@ -678,55 +774,19 @@ function OrderDetails() {
             </div>
           </aside>
         </div>
-
-        {/* =========================
-            Bottom
-        ========================= */}
-
-        <div className="mt-8 rounded-3xl bg-black p-7 text-white sm:p-9">
-          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.3em] text-white/40">
-                Thank you
-              </p>
-
-              <h2 className="mt-3 font-serif text-3xl">
-                Thank you for shopping with Chiro.
-              </h2>
-
-              <p className="mt-2 max-w-lg text-sm leading-6 text-white/45">
-                We hope your gift brings something
-                special to someone you love.
-              </p>
-            </div>
-
-            <Link
-              to="/"
-              className="flex w-fit shrink-0 items-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-medium text-black transition hover:bg-white/85"
-            >
-              Shop Gifts
-
-              <ArrowLeft
-                size={16}
-                strokeWidth={1.5}
-                className="rotate-180"
-              />
-            </Link>
-          </div>
-        </div>
       </main>
 
       {/* =========================
           Footer
       ========================= */}
 
-      <footer className="border-t border-black/10 bg-white px-6 py-7">
+      <footer className="border-t border-black/10 bg-espresso px-6 py-7">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 sm:flex-row">
-          <p className="font-serif text-lg">
+          <p className="font-serif text-lg text-cream">
             chiro
           </p>
 
-          <p className="text-xs text-black/40">
+          <p className="text-xs text-cream/70">
             © {new Date().getFullYear()} Chiro.
             All rights reserved.
           </p>

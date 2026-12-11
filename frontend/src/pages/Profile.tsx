@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   Mail,
   MapPin,
   Phone,
+  RefreshCw,
   Save,
   Sparkles,
   User,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
-
+import { useToast } from "../context/ToastContext";
 import {
   getProfile,
   updateProfile,
@@ -22,28 +23,51 @@ function Profile() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
-
+const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const profileLoadController = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    const loadProfile = async () => {
-      try {
-        const data = await getProfile();
+  const loadProfile = useCallback(async (signal: AbortSignal) => {
+    try {
+      setLoading(true);
+      setLoadError(null);
 
-        setName(data.name || "");
-        setEmail(data.email || "");
-        setPhone(data.phone || "");
-        setAddress(data.address || "");
-      } catch (error) {
-        console.error("Failed to load profile:", error);
-      } finally {
+      const data = await getProfile(signal);
+
+      if (signal.aborted) return;
+      setName(data.name || "");
+      setEmail(data.email || "");
+      setPhone(data.phone || "");
+      setAddress(data.address || "");
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error("Failed to load profile:", error);
+      setLoadError("Failed to load your profile. Please try again.");
+    } finally {
+      if (!signal.aborted) {
         setLoading(false);
       }
-    };
-
-    loadProfile();
+    }
   }, []);
+
+  const startProfileLoad = useCallback(() => {
+    profileLoadController.current?.abort();
+
+    const controller = new AbortController();
+    profileLoadController.current = controller;
+    void loadProfile(controller.signal);
+  }, [loadProfile]);
+
+  useEffect(() => {
+    startProfileLoad();
+
+    return () => {
+      profileLoadController.current?.abort();
+      profileLoadController.current = null;
+    };
+  }, [startProfileLoad]);
 
   const handleSave = async () => {
     try {
@@ -60,21 +84,18 @@ function Profile() {
       setPhone(data.phone || "");
       setAddress(data.address || "");
 
-      alert("Profile updated successfully! ✅");
+     showToast("Profile updated successfully.");
     } catch (error: any) {
-      console.error("Failed to update profile:", error);
-
-      alert(
-        error?.response?.data?.message ||
-          "Failed to update profile."
-      );
-    } finally {
-      setSaving(false);
-    }
+  console.error("Failed to update profile:", error);
+  showToast(
+    error?.response?.data?.message || "Failed to update profile.",
+    "error"
+  );
+}
   };
 
   return (
-    <div className="min-h-screen bg-[#faf9f7] text-black">
+    <div className="min-h-screen bg-cream text-espresso">
       <Navbar />
 
       <main className="mx-auto max-w-4xl px-6 py-12 sm:py-16">
@@ -93,18 +114,14 @@ function Profile() {
         </Link>
 
         {/* Profile Card */}
-        <div className="mt-8 overflow-hidden rounded-3xl border border-black/10 bg-white shadow-[0_20px_60px_rgba(0,0,0,0.05)]">
+        <div className="mt-8 overflow-hidden rounded-3xl border border-black/10 bg-white/80 shadow-[0_20px_60px_rgba(0,0,0,0.05)]">
           {/* =========================
               Header
           ========================= */}
-          <div className="relative overflow-hidden bg-black px-6 py-10 text-center text-white sm:px-10">
+          <div className="relative overflow-hidden px-6 py-10 text-center text-black sm:px-10">
             {/* Decorative circles */}
-            <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full border border-white/10" />
-
-            <div className="absolute -bottom-24 -left-16 h-64 w-64 rounded-full border border-white/10" />
-
             <div className="relative">
-              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-white/20 bg-white/10">
+              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-black/20 bg-black/10">
                 <User
                   size={34}
                   strokeWidth={1.2}
@@ -115,17 +132,17 @@ function Profile() {
                 <Sparkles
                   size={13}
                   strokeWidth={1.3}
-                  className="text-white/40"
+                  className="text-black/40"
                 />
 
-                <p className="text-[10px] uppercase tracking-[0.3em] text-white/45">
+                <p className="text-[10px] uppercase tracking-[0.3em] text-black/45">
                   Your Account
                 </p>
 
                 <Sparkles
                   size={13}
                   strokeWidth={1.3}
-                  className="text-white/40"
+                  className="text-black/40"
                 />
               </div>
 
@@ -133,7 +150,7 @@ function Profile() {
                 My Profile
               </h1>
 
-              <p className="mt-3 text-sm text-white/45">
+              <p className="mt-3 text-sm text-black/45">
                 Manage your personal information
               </p>
             </div>
@@ -156,6 +173,21 @@ function Profile() {
                 <p className="mt-4 text-sm text-black/40">
                   Loading your profile...
                 </p>
+              </div>
+            ) : loadError ? (
+              <div
+                role="alert"
+                className="flex min-h-80 flex-col items-center justify-center text-center"
+              >
+                <p className="text-sm text-muted">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={startProfileLoad}
+                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3 text-sm font-medium text-cream transition hover:bg-winter hover:text-espresso"
+                >
+                  <RefreshCw size={16} />
+                  Try again
+                </button>
               </div>
             ) : (
               <div className="space-y-6">
@@ -270,7 +302,7 @@ function Profile() {
                     type="button"
                     onClick={handleSave}
                     disabled={loading || saving}
-                    className="group flex w-full items-center justify-between rounded-full bg-black px-5 py-4 text-sm font-medium text-white transition hover:bg-black/80 disabled:cursor-not-allowed disabled:bg-black/30"
+                    className="group flex w-full items-center justify-between rounded-full bg-espresso px-5 py-4 text-sm font-medium text-white transition hover:bg-winter hover:text-espresso disabled:cursor-not-allowed disabled:bg-black/10 disabled:text-black/40"
                   >
                     <span>
                       {saving
@@ -301,14 +333,14 @@ function Profile() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-black/10 bg-white px-6 py-7">
+      <footer className="border-t border-black/10 bg-espresso px-6 py-7">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 sm:flex-row">
-          <p className="font-serif text-lg">
+          <p className="font-serif text-lg text-cream/70">
             chiro
           </p>
 
-          <p className="text-xs text-black/40">
-            © {new Date().getFullYear()} Aura Gift. All
+          <p className="text-xs text-cream/70">
+            © {new Date().getFullYear()} Chiro. All
             rights reserved.
           </p>
         </div>

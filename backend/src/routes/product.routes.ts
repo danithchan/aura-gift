@@ -19,6 +19,7 @@ import {
 
 import {
   getProducts,
+  getAdminProducts,
   getProductById,
   createProduct,
   updateProduct,
@@ -35,6 +36,13 @@ const router = Router();
 router.get(
   "/",
   getProducts
+);
+
+router.get(
+  "/admin",
+  authMiddleware,
+  adminMiddleware,
+  getAdminProducts
 );
 
 // ==========================================

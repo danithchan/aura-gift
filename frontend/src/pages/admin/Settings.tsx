@@ -16,6 +16,7 @@ import {
 } from "../../api/settings.api";
 
 import { changeAdminPassword } from "../../api/password.api";
+import { getApiErrorMessage } from "../../utils/apiError";
 
 // ==========================================
 // SETTINGS PAGE
@@ -99,12 +100,16 @@ const Settings = () => {
   // ==========================================
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const loadSettings = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const data = await getSettings();
+        const data = await getSettings(controller.signal);
+
+        if (controller.signal.aborted) return;
 
         setStoreName(data.storeName);
 
@@ -125,22 +130,27 @@ const Settings = () => {
         setPromotionNotifications(
           data.promotionNotifications
         );
-      } catch (error: any) {
+      } catch (error: unknown) {
+        if (controller.signal.aborted) return;
+
         console.error(
           "Failed to load settings:",
           error
         );
 
         setError(
-          error?.response?.data?.message ||
-            "Failed to load settings."
+          getApiErrorMessage(error, "Failed to load settings.")
         );
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
-    loadSettings();
+    void loadSettings();
+
+    return () => controller.abort();
   }, []);
 
   // ==========================================
@@ -170,15 +180,14 @@ const Settings = () => {
       window.setTimeout(() => {
         setMessage("");
       }, 3000);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(
         "Failed to save settings:",
         error
       );
 
       setError(
-        error?.response?.data?.message ||
-          "Failed to save settings."
+        getApiErrorMessage(error, "Failed to save settings.")
       );
     } finally {
       setSaving(false);
@@ -285,15 +294,14 @@ const Settings = () => {
       window.setTimeout(() => {
         setPasswordMessage("");
       }, 3000);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(
         "Failed to change password:",
         error
       );
 
       setPasswordError(
-        error?.response?.data?.message ||
-          "Failed to change password."
+        getApiErrorMessage(error, "Failed to change password.")
       );
     } finally {
       setChangingPassword(false);
@@ -310,25 +318,25 @@ const Settings = () => {
         {/* Header Skeleton */}
 
         <div className="space-y-3">
-          <div className="h-8 w-32 animate-pulse rounded-lg bg-black/5" />
+          <div className="h-8 w-32 animate-pulse rounded-lg bg-espresso/5" />
 
-          <div className="h-4 w-72 animate-pulse rounded bg-black/5" />
+          <div className="h-4 w-72 animate-pulse rounded bg-espresso/5" />
         </div>
 
         {/* Card Skeleton */}
 
-        <div className="rounded-3xl border border-black/10 bg-white p-6 sm:p-8">
+        <div className="rounded-3xl border border-line/10 bg-cream p-6 sm:p-8">
           <div className="space-y-6">
-            <div className="h-5 w-40 animate-pulse rounded bg-black/5" />
+            <div className="h-5 w-40 animate-pulse rounded bg-espresso/5" />
 
             <div className="grid gap-6 sm:grid-cols-2">
-              <div className="h-12 animate-pulse rounded-xl bg-black/5" />
+              <div className="h-12 animate-pulse rounded-xl bg-espresso/5" />
 
-              <div className="h-12 animate-pulse rounded-xl bg-black/5" />
+              <div className="h-12 animate-pulse rounded-xl bg-espresso/5" />
 
-              <div className="h-12 animate-pulse rounded-xl bg-black/5" />
+              <div className="h-12 animate-pulse rounded-xl bg-espresso/5" />
 
-              <div className="h-12 animate-pulse rounded-xl bg-black/5" />
+              <div className="h-12 animate-pulse rounded-xl bg-espresso/5" />
             </div>
           </div>
         </div>
@@ -347,15 +355,15 @@ const Settings = () => {
       ======================================== */}
 
       <div>
-        <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.25em] text-gray-400">
+        <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.25em] text-muted">
           Administration
         </p>
 
-        <h1 className="font-serif text-3xl tracking-tight text-black sm:text-4xl">
+        <h1 className="font-serif text-3xl tracking-tight text-espresso sm:text-4xl">
           Settings
         </h1>
 
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-muted">
           Manage your store preferences and
           administrator account.
         </p>
@@ -375,13 +383,13 @@ const Settings = () => {
           STORE INFORMATION
       ======================================== */}
 
-      <section className="rounded-3xl border border-black/10 bg-white">
-        <div className="border-b border-black/10 px-6 py-5 sm:px-8">
-          <h2 className="font-serif text-xl text-black">
+      <section className="rounded-3xl border border-line/10 bg-cream">
+        <div className="border-b border-line/10 px-6 py-5 sm:px-8">
+          <h2 className="font-serif text-xl text-espresso">
             Store Information
           </h2>
 
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-1 text-xs text-muted">
             Update your store contact information.
           </p>
         </div>
@@ -391,7 +399,7 @@ const Settings = () => {
             {/* Store Name */}
 
             <div>
-              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
+              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
                 Store Name
               </label>
 
@@ -403,14 +411,14 @@ const Settings = () => {
                 }
                 className="
                   w-full rounded-xl
-                  border border-black/10
-                  bg-[#faf9f7]
+                  border border-line/10
+                  bg-cream-deep
                   px-4 py-3
-                  text-sm text-black
+                  text-sm text-espresso
                   outline-none
                   transition
-                  focus:border-black/30
-                  focus:bg-white
+                  focus:border-line/30
+                  focus:bg-cream
                 "
                 placeholder="CHIRO"
               />
@@ -419,7 +427,7 @@ const Settings = () => {
             {/* Email */}
 
             <div>
-              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
+              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
                 Store Email
               </label>
 
@@ -431,14 +439,14 @@ const Settings = () => {
                 }
                 className="
                   w-full rounded-xl
-                  border border-black/10
-                  bg-[#faf9f7]
+                  border border-line/10
+                  bg-cream-deep
                   px-4 py-3
-                  text-sm text-black
+                  text-sm text-espresso
                   outline-none
                   transition
-                  focus:border-black/30
-                  focus:bg-white
+                  focus:border-line/30
+                  focus:bg-cream
                 "
                 placeholder="hello@chiro.com"
               />
@@ -447,7 +455,7 @@ const Settings = () => {
             {/* Phone */}
 
             <div>
-              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
+              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
                 Phone
               </label>
 
@@ -459,14 +467,14 @@ const Settings = () => {
                 }
                 className="
                   w-full rounded-xl
-                  border border-black/10
-                  bg-[#faf9f7]
+                  border border-line/10
+                  bg-cream-deep
                   px-4 py-3
-                  text-sm text-black
+                  text-sm text-espresso
                   outline-none
                   transition
-                  focus:border-black/30
-                  focus:bg-white
+                  focus:border-line/30
+                  focus:bg-cream
                 "
                 placeholder="+855 ..."
               />
@@ -475,7 +483,7 @@ const Settings = () => {
             {/* Address */}
 
             <div>
-              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
+              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
                 Address
               </label>
 
@@ -487,14 +495,14 @@ const Settings = () => {
                 }
                 className="
                   w-full rounded-xl
-                  border border-black/10
-                  bg-[#faf9f7]
+                  border border-line/10
+                  bg-cream-deep
                   px-4 py-3
-                  text-sm text-black
+                  text-sm text-espresso
                   outline-none
                   transition
-                  focus:border-black/30
-                  focus:bg-white
+                  focus:border-line/30
+                  focus:bg-cream
                 "
                 placeholder="Phnom Penh, Cambodia"
               />
@@ -507,13 +515,13 @@ const Settings = () => {
           NOTIFICATIONS
       ======================================== */}
 
-      <section className="rounded-3xl border border-black/10 bg-white">
-        <div className="border-b border-black/10 px-6 py-5 sm:px-8">
-          <h2 className="font-serif text-xl text-black">
+      <section className="rounded-3xl border border-line/10 bg-cream">
+        <div className="border-b border-line/10 px-6 py-5 sm:px-8">
+          <h2 className="font-serif text-xl text-espresso">
             Notifications
           </h2>
 
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-1 text-xs text-muted">
             Choose which store notifications you
             want to receive.
           </p>
@@ -524,11 +532,11 @@ const Settings = () => {
 
           <div className="flex items-center justify-between gap-6 px-6 py-5 sm:px-8">
             <div>
-              <p className="text-sm font-medium text-black">
+              <p className="text-sm font-medium text-espresso">
                 Order Notifications
               </p>
 
-              <p className="mt-1 text-xs leading-5 text-gray-400">
+              <p className="mt-1 text-xs leading-5 text-muted">
                 Receive notifications when a new
                 order is placed.
               </p>
@@ -547,8 +555,8 @@ const Settings = () => {
                 transition-all duration-300
                 ${
                   orderNotifications
-                    ? "border-black bg-black"
-                    : "border-black/15 bg-[#e8e5df]"
+                    ? "border-line bg-espresso"
+                    : "border-line/15 bg-line"
                 }
               `}
             >
@@ -557,7 +565,7 @@ const Settings = () => {
                   absolute top-1/2
                   h-5 w-5
                   -translate-y-1/2
-                  rounded-full bg-white
+                  rounded-full bg-cream
                   shadow-sm
                   transition-all duration-300
                   ${
@@ -574,11 +582,11 @@ const Settings = () => {
 
           <div className="flex items-center justify-between gap-6 px-6 py-5 sm:px-8">
             <div>
-              <p className="text-sm font-medium text-black">
+              <p className="text-sm font-medium text-espresso">
                 Promotion Notifications
               </p>
 
-              <p className="mt-1 text-xs leading-5 text-gray-400">
+              <p className="mt-1 text-xs leading-5 text-muted">
                 Receive notifications about
                 promotions and special offers.
               </p>
@@ -597,8 +605,8 @@ const Settings = () => {
                 transition-all duration-300
                 ${
                   promotionNotifications
-                    ? "border-black bg-black"
-                    : "border-black/15 bg-[#e8e5df]"
+                    ? "border-line bg-espresso"
+                    : "border-line/15 bg-line"
                 }
               `}
             >
@@ -607,7 +615,7 @@ const Settings = () => {
                   absolute top-1/2
                   h-5 w-5
                   -translate-y-1/2
-                  rounded-full bg-white
+                  rounded-full bg-cream
                   shadow-sm
                   transition-all duration-300
                   ${
@@ -623,11 +631,11 @@ const Settings = () => {
 
         {/* Save Settings */}
 
-        <div className="border-t border-black/10 px-6 py-5 sm:px-8">
+        <div className="border-t border-line/10 px-6 py-5 sm:px-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-h-5">
               {message && (
-                <div className="flex items-center gap-2 text-xs text-black">
+                <div className="flex items-center gap-2 text-xs text-espresso">
                   <Check size={14} />
 
                   <span>{message}</span>
@@ -645,16 +653,16 @@ const Settings = () => {
                 justify-center
                 gap-2
                 rounded-full
-                bg-black
+                bg-espresso
                 px-6
                 py-3
                 text-[10px]
                 font-semibold
                 uppercase
                 tracking-[0.16em]
-                text-white
+                text-cream
                 transition
-                hover:bg-black/85
+                hover:bg-espresso/85
                 disabled:cursor-not-allowed
                 disabled:opacity-50
               "
@@ -684,10 +692,10 @@ const Settings = () => {
           CHANGE PASSWORD
       ======================================== */}
 
-      <section className="rounded-3xl border border-black/10 bg-white">
-        <div className="border-b border-black/10 px-6 py-5 sm:px-8">
+      <section className="rounded-3xl border border-line/10 bg-cream">
+        <div className="border-b border-line/10 px-6 py-5 sm:px-8">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#f3f1ee]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-cream-deep">
               <KeyRound
                 size={18}
                 strokeWidth={1.7}
@@ -695,11 +703,11 @@ const Settings = () => {
             </div>
 
             <div>
-              <h2 className="font-serif text-xl text-black">
+              <h2 className="font-serif text-xl text-espresso">
                 Change Password
               </h2>
 
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-muted">
                 Update your administrator account
                 password.
               </p>
@@ -711,7 +719,7 @@ const Settings = () => {
           {/* Current Password */}
 
           <div>
-            <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
+            <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
               Current Password
             </label>
 
@@ -724,7 +732,7 @@ const Settings = () => {
                   left-4
                   top-1/2
                   -translate-y-1/2
-                  text-gray-400
+                  text-muted
                 "
               />
 
@@ -742,16 +750,16 @@ const Settings = () => {
                 }
                 className="
                   w-full rounded-xl
-                  border border-black/10
-                  bg-[#faf9f7]
+                  border border-line/10
+                  bg-cream-deep
                   py-3
                   pl-11
                   pr-12
-                  text-sm text-black
+                  text-sm text-espresso
                   outline-none
                   transition
-                  focus:border-black/30
-                  focus:bg-white
+                  focus:border-line/30
+                  focus:bg-cream
                 "
                 placeholder="Enter current password"
               />
@@ -770,10 +778,10 @@ const Settings = () => {
                   -translate-y-1/2
                   rounded-lg
                   p-1.5
-                  text-gray-400
+                  text-muted
                   transition
-                  hover:bg-black/5
-                  hover:text-black
+                  hover:bg-espresso/5
+                  hover:text-espresso
                 "
               >
                 {showCurrentPassword ? (
@@ -789,7 +797,7 @@ const Settings = () => {
             {/* New Password */}
 
             <div>
-              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
+              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
                 New Password
               </label>
 
@@ -802,7 +810,7 @@ const Settings = () => {
                     left-4
                     top-1/2
                     -translate-y-1/2
-                    text-gray-400
+                    text-muted
                   "
                 />
 
@@ -820,16 +828,16 @@ const Settings = () => {
                   }
                   className="
                     w-full rounded-xl
-                    border border-black/10
-                    bg-[#faf9f7]
+                    border border-line/10
+                    bg-cream-deep
                     py-3
                     pl-11
                     pr-12
-                    text-sm text-black
+                    text-sm text-espresso
                     outline-none
                     transition
-                    focus:border-black/30
-                    focus:bg-white
+                    focus:border-line/30
+                    focus:bg-cream
                   "
                   placeholder="Minimum 6 characters"
                 />
@@ -848,10 +856,10 @@ const Settings = () => {
                     -translate-y-1/2
                     rounded-lg
                     p-1.5
-                    text-gray-400
+                    text-muted
                     transition
-                    hover:bg-black/5
-                    hover:text-black
+                    hover:bg-espresso/5
+                    hover:text-espresso
                   "
                 >
                   {showNewPassword ? (
@@ -866,7 +874,7 @@ const Settings = () => {
             {/* Confirm Password */}
 
             <div>
-              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">
+              <label className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
                 Confirm New Password
               </label>
 
@@ -879,7 +887,7 @@ const Settings = () => {
                     left-4
                     top-1/2
                     -translate-y-1/2
-                    text-gray-400
+                    text-muted
                   "
                 />
 
@@ -897,16 +905,16 @@ const Settings = () => {
                   }
                   className="
                     w-full rounded-xl
-                    border border-black/10
-                    bg-[#faf9f7]
+                    border border-line/10
+                    bg-cream-deep
                     py-3
                     pl-11
                     pr-12
-                    text-sm text-black
+                    text-sm text-espresso
                     outline-none
                     transition
-                    focus:border-black/30
-                    focus:bg-white
+                    focus:border-line/30
+                    focus:bg-cream
                   "
                   placeholder="Repeat new password"
                 />
@@ -925,10 +933,10 @@ const Settings = () => {
                     -translate-y-1/2
                     rounded-lg
                     p-1.5
-                    text-gray-400
+                    text-muted
                     transition
-                    hover:bg-black/5
-                    hover:text-black
+                    hover:bg-espresso/5
+                    hover:text-espresso
                   "
                 >
                   {showConfirmPassword ? (
@@ -943,8 +951,8 @@ const Settings = () => {
 
           {/* Password Requirement */}
 
-          <div className="rounded-2xl bg-[#faf9f7] px-4 py-3">
-            <p className="text-[10px] uppercase tracking-[0.12em] text-gray-400">
+          <div className="rounded-2xl bg-cream-deep px-4 py-3">
+            <p className="text-[10px] uppercase tracking-[0.12em] text-muted">
               Password requirement
             </p>
 
@@ -953,8 +961,8 @@ const Settings = () => {
                 mt-1 text-xs
                 ${
                   newPassword.length >= 6
-                    ? "text-black"
-                    : "text-gray-400"
+                    ? "text-espresso"
+                    : "text-muted"
                 }
               `}
             >
@@ -973,7 +981,7 @@ const Settings = () => {
           {/* Password Success */}
 
           {passwordMessage && (
-            <div className="flex items-center gap-2 rounded-2xl border border-black/10 bg-[#faf9f7] px-4 py-3 text-xs text-black">
+            <div className="flex items-center gap-2 rounded-2xl border border-line/10 bg-cream-deep px-4 py-3 text-xs text-espresso">
               <Check size={14} />
 
               <span>{passwordMessage}</span>
@@ -982,7 +990,7 @@ const Settings = () => {
 
           {/* Change Password Button */}
 
-          <div className="flex justify-end border-t border-black/10 pt-6">
+          <div className="flex justify-end border-t border-line/10 pt-6">
             <button
               type="button"
               onClick={handleChangePassword}
@@ -993,16 +1001,16 @@ const Settings = () => {
                 justify-center
                 gap-2
                 rounded-full
-                bg-black
+                bg-espresso
                 px-6
                 py-3
                 text-[10px]
                 font-semibold
                 uppercase
                 tracking-[0.16em]
-                text-white
+                text-cream
                 transition
-                hover:bg-black/85
+                hover:bg-espresso/85
                 disabled:cursor-not-allowed
                 disabled:opacity-50
               "

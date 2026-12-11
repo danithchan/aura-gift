@@ -8,43 +8,45 @@ import {
 import { useFavorite } from "../context/FavoriteContext";
 import { addToCart } from "../api/cart.api";
 import { useCart } from "../context/CartContext";
-
+import { useToast } from "../context/ToastContext";
+import { usePromotions } from "../context/PromotionContext";
+import { getDiscountPercent, getDiscountedPrice } from "../utils/promotion";
 function Favorites() {
   const { favorites, removeFavorite } = useFavorite();
   const { refreshCart } = useCart();
-
+    const { getDiscountFor } = usePromotions();
+const { showToast } = useToast();
   const handleAddToCart = async (productId: number) => {
-    const token = localStorage.getItem("customer_token");
+  const token = localStorage.getItem("customer_token");
 
-    if (!token) {
-      alert("Please login first.");
-      return;
-    }
+  if (!token) {
+    showToast("Please login first.", "error");
+    return;
+  }
 
-    try {
-      await addToCart(productId, 1);
-      await refreshCart();
-      alert("Product added to cart! 🛒");
-    } catch (error: any) {
-      console.error(error);
-
-      alert(
-        error?.response?.data?.message ||
-          "Failed to add product to cart."
-      );
-    }
-  };
+  try {
+    await addToCart(productId, 1);
+    await refreshCart();
+    showToast("Product added to cart.");
+  } catch (error: any) {
+    console.error(error);
+    showToast(
+      error?.response?.data?.message || "Failed to add product to cart.",
+      "error"
+    );
+  }
+};
 
   const handleBackToShop = () => {
     window.location.href = "/#products";
   };
 
   return (
-    <main className="min-h-screen bg-[#faf9f7]">
+    <main className="min-h-screen bg-cream">
       {/* ==============================
           HEADER
       ============================== */}
-      <section className="border-b border-black/10 bg-white px-6 py-16 sm:px-8 lg:px-10">
+      <section className="border-b border-black/10 bg-cream px-6 py-16 sm:px-8 lg:px-10">
         <div className="mx-auto max-w-7xl">
           <div className="flex items-end justify-between gap-6">
             <div>
@@ -69,7 +71,7 @@ function Favorites() {
               <button
                 type="button"
                 onClick={handleBackToShop}
-                className="mt-6 inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-5 py-2.5 text-xs font-medium text-black transition-all duration-300 hover:border-black hover:bg-black hover:text-white"
+                className="mt-6 inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-5 py-2.5 text-xs font-medium text-black transition-all duration-300 hover:border-espresso hover:bg-espresso hover:text-white"
               >
                 <ShoppingBag
                   size={14}
@@ -121,7 +123,7 @@ function Favorites() {
                   items-center
                   gap-2
                   rounded-full
-                  bg-black
+                  bg-espresso
                   px-6
                   py-3
                   text-xs
@@ -129,7 +131,8 @@ function Favorites() {
                   text-white
                   transition
                   duration-300
-                  hover:bg-black/80
+                  hover:bg-winter
+                  hover:text-espresso
                 "
               >
                 <ShoppingBag
@@ -143,7 +146,11 @@ function Favorites() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4 lg:gap-6">
               {favorites.map((product) => {
                 const isInStock = product.stock > 0;
-
+                                const activeDiscount = getDiscountFor(product.id);
+                const originalPrice = Number(product.price);
+                const percent = getDiscountPercent(activeDiscount);
+                const finalPrice = getDiscountedPrice(originalPrice, activeDiscount);
+                const hasDiscount = percent > 0 && finalPrice < originalPrice;
                 return (
                   <article
                     key={product.id}
@@ -200,8 +207,8 @@ function Favorites() {
                           tracking-[0.12em]
                           ${
                             isInStock
-                              ? "bg-white text-black"
-                              : "bg-black text-white"
+                              ? "bg-winter text-espresso"
+                              : "bg-espresso text-White"
                           }
                         `}
                       >
@@ -230,7 +237,7 @@ function Favorites() {
                           shadow-sm
                           transition
                           duration-300
-                          hover:bg-black
+                          hover:bg-[#f73737b0]
                           hover:text-white
                           hover:scale-110
                         "
@@ -253,9 +260,17 @@ function Favorites() {
                       </h3>
 
                       <div className="mt-3 flex items-center justify-between border-t border-black/10 pt-3">
-                        <span className="font-serif text-base font-medium text-black">
-                          ${Number(product.price).toFixed(2)}
-                        </span>
+                                               <div className="flex flex-wrap items-baseline gap-x-2">
+                          <span className="font-serif text-base font-medium text-espresso">
+                            ${finalPrice.toFixed(2)}
+                          </span>
+
+                          {hasDiscount && (
+                            <span className="text-xs text-muted line-through">
+                              ${originalPrice.toFixed(2)}
+                            </span>
+                          )}
+                        </div>
 
                         <span className="hidden text-xs text-black/40 sm:block">
                           {product.stock} available
@@ -306,7 +321,7 @@ function Favorites() {
                             justify-center
                             gap-2
                             rounded-xl
-                            bg-black
+                            bg-espresso
                             px-3
                             py-2.5
                             text-xs
@@ -314,7 +329,8 @@ function Favorites() {
                             text-white
                             transition
                             duration-300
-                            hover:bg-black/80
+                            hover:bg-winter
+                            hover:text-espresso
                             disabled:cursor-not-allowed
                             disabled:bg-black/20
                           "

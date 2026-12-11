@@ -6,6 +6,7 @@ import {
 import prisma from "../lib/prisma";
 
 import {
+  buildPromotionMap,
   getDiscountPercent,
   getDiscountedPrice,
 } from "../utils/promotion";
@@ -99,42 +100,39 @@ export const getCart = async (
     // ==========================================
 
     const promotions =
-      await prisma.promotion.findMany({
-        where: {
-          isActive: true,
+      cart.items.length > 0
+        ? await prisma.promotion.findMany({
+            where: {
+              isActive: true,
 
-          startDate: {
-            lte: now,
-          },
+              startDate: {
+                lte: now,
+              },
 
-          endDate: {
-            gte: now,
-          },
+              endDate: {
+                gte: now,
+              },
 
-          productId: {
-            not: null,
-          },
-        },
-      });
+              productId: {
+                not: null,
+              },
+            },
+            select: {
+              id: true,
+              title: true,
+              discount: true,
+              productId: true,
+              image: true,
+            },
+          })
+        : [];
 
     // ==========================================
-    // PRODUCT -> PROMOTION MAP
+    // PRODUCT -> BEST PROMOTION MAP
+    // (highest % wins, same rule as the frontend)
     // ==========================================
 
-    const promotionMap =
-      new Map<
-        number,
-        (typeof promotions)[number]
-      >();
-
-    for (const promotion of promotions) {
-      if (promotion.productId) {
-        promotionMap.set(
-          promotion.productId,
-          promotion
-        );
-      }
-    }
+    const promotionMap = buildPromotionMap(promotions);
 
     // ==========================================
     // CALCULATE CART TOTAL

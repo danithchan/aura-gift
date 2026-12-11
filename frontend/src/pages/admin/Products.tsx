@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Edit,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import {
-  getProducts,
+  getAdminProducts,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -24,7 +24,12 @@ import {
 } from "../../api/product.api";
 
 import { getCategories } from "../../api/category.api";
+import type { PaginationMetadata } from "../../api/pagination";
+import { PaginationControls } from "../../components/PaginationControls";
+import { useToast } from "../../context/ToastContext";
+import { getApiErrorMessage } from "../../utils/apiError";
 
+const PRODUCTS_PAGE_SIZE = 20;
 interface Category {
   id: number;
   name: string;
@@ -50,8 +55,24 @@ const emptyForm: ProductFormState = {
 };
 
 const Products = () => {
+  const { showToast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [page, setPage] = useState(1);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const [pagination, setPagination] =
+    useState<PaginationMetadata>({
+      page: 1,
+      pageSize: PRODUCTS_PAGE_SIZE,
+      totalRecords: 0,
+      totalPages: 0,
+    });
+  const [summary, setSummary] = useState({
+    totalProducts: 0,
+    inStockProducts: 0,
+    outOfStockProducts: 0,
+  });
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -67,64 +88,75 @@ const Products = () => {
   const [form, setForm] =
     useState<ProductFormState>(emptyForm);
 
-  const loadData = async () => {
-    try {
-      setLoading(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 250);
 
-      const productsData = await getProducts();
-      const categoriesData = await getCategories();
-
-      setProducts(
-        Array.isArray(productsData)
-          ? productsData
-          : []
-      );
-
-      setCategories(
-        Array.isArray(categoriesData)
-          ? categoriesData
-          : []
-      );
-    } catch (error) {
-      console.error(
-        "Failed to load products/categories:",
-        error
-      );
-
-      alert(
-        "Failed to load products. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    let isMounted = true;
 
-  const filteredProducts = useMemo(() => {
-    const keyword = search
-      .trim()
-      .toLowerCase();
+    getCategories()
+      .then((data) => {
+        if (isMounted) {
+          setCategories(Array.isArray(data) ? data : []);
+        }
+      })
+      .catch((error) => {
+        if (isMounted) {
+          console.error("Failed to load categories:", error);
+          showToast("Failed to load categories. Please try again.", "error");
+        }
+      });
 
-    if (!keyword) {
-      return products;
-    }
+    return () => {
+      isMounted = false;
+    };
+  }, [showToast]);
 
-    return products.filter((product) => {
-      const productName =
-        product.name?.toLowerCase() || "";
+  useEffect(() => {
+    let isMounted = true;
+    const controller = new AbortController();
 
-      const categoryName =
-        product.category?.name?.toLowerCase() || "";
+    getAdminProducts(
+      {
+        page,
+        pageSize: PRODUCTS_PAGE_SIZE,
+        search: debouncedSearch,
+      },
+      controller.signal,
+    )
+      .then((result) => {
+        if (!isMounted || controller.signal.aborted) return;
 
-      return (
-        productName.includes(keyword) ||
-        categoryName.includes(keyword)
-      );
-    });
-  }, [products, search]);
+        setProducts(result.data);
+        setPagination(result.pagination);
+        setSummary(result.summary);
+        if (result.pagination.page !== page) {
+          setPage(result.pagination.page);
+        }
+      })
+      .catch((error) => {
+        if (!isMounted || controller.signal.aborted) return;
+
+        console.error("Failed to load products:", error);
+        showToast("Failed to load products. Please try again.", "error");
+      })
+      .finally(() => {
+        if (isMounted && !controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [debouncedSearch, page, reloadVersion, showToast]);
 
   const formatPrice = (
     price: number | string
@@ -165,6 +197,16 @@ const Products = () => {
     setForm(emptyForm);
   };
 
+  const handleSearchChange = (value: string) => {
+    setLoading(true);
+    setSearch(value);
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    setLoading(true);
+    setPage(nextPage);
+  };
+
   const handleInputChange = (
     field: keyof ProductFormState,
     value: string
@@ -200,9 +242,7 @@ const Products = () => {
         error
       );
 
-      alert(
-        "Failed to upload image. Please try again."
-      );
+      showToast("Failed to upload image. Please try again.", "error");
     } finally {
       setUploading(false);
     }
@@ -214,17 +254,16 @@ const Products = () => {
     event.preventDefault();
 
     if (!form.name.trim()) {
-      alert("Please enter product name.");
+     showToast("Please enter product name.", "error");
       return;
     }
-
     if (!form.price.trim()) {
-      alert("Please enter product price.");
+      showToast("Please enter product price.", "error");
       return;
     }
 
     if (!form.categoryId) {
-      alert("Please select a category.");
+      showToast("Please select a category.","error");
       return;
     }
 
@@ -235,9 +274,7 @@ const Products = () => {
     );
 
     if (!Number.isFinite(price) || price < 0) {
-      alert(
-        "Price must be a valid non-negative number."
-      );
+     showToast("Price must be a valid non-negative number.", "error");
       return;
     }
 
@@ -245,9 +282,8 @@ const Products = () => {
       !Number.isInteger(stock) ||
       stock < 0
     ) {
-      alert(
-        "Stock must be a valid non-negative integer."
-      );
+      showToast(
+        "Stock must be a valid non-negative integer.","error");
       return;
     }
 
@@ -255,7 +291,7 @@ const Products = () => {
       !Number.isInteger(categoryId) ||
       categoryId <= 0
     ) {
-      alert("Please select a valid category.");
+      showToast("Please select a valid category.","error");
       return;
     }
 
@@ -272,55 +308,29 @@ const Products = () => {
       setSaving(true);
 
       if (selectedProduct) {
-        const updated =
-          await updateProduct(
-            selectedProduct.id,
-            data
-          );
+        await updateProduct(selectedProduct.id, data);
 
-        const updatedProduct =
-          updated?.product ?? updated;
-
-        setProducts((prev) =>
-          prev.map((product) =>
-            product.id === selectedProduct.id
-              ? updatedProduct
-              : product
-          )
-        );
-
-        alert(
+        showToast(
           "Product updated successfully."
         );
       } else {
-        const created =
-          await createProduct(data);
+        await createProduct(data);
+        setPage(1);
 
-        const createdProduct =
-          created?.product ?? created;
-
-        setProducts((prev) => [
-          createdProduct,
-          ...prev,
-        ]);
-
-        alert(
+        showToast(
           "Product created successfully."
         );
       }
 
+      setLoading(true);
+      setReloadVersion((version) => version + 1);
       closeForm();
-    } catch (error) {
-      console.error(
-        "Failed to save product:",
-        error
+    } catch (error: unknown) {
+      console.error("Failed to save product:", error);
+      showToast(
+        getApiErrorMessage(error, "Failed to save product. Please try again."),
+        "error"
       );
-
-      alert(
-        "Failed to save product. Please try again."
-      );
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -340,32 +350,28 @@ const Products = () => {
     try {
       await deleteProduct(product.id);
 
-      setProducts((prev) =>
-        prev.filter(
-          (item) => item.id !== product.id
-        )
-      );
+      setLoading(true);
+      setReloadVersion((version) => version + 1);
 
-      alert(
+      showToast(
         "Product deleted successfully."
       );
-    } catch (error) {
-      console.error(
-        "Failed to delete product:",
-        error
-      );
-
-      alert(
-        "This product cannot be deleted because it is already used in orders, cart items, or promotions."
+    } catch (error: unknown) {
+      console.error("Failed to delete product:", error);
+      showToast(
+        getApiErrorMessage(
+          error,
+          "This product cannot be deleted because it is already used in orders, cart items, or promotions."
+        ),
+        "error"
       );
     }
   };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-black text-white">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-espresso text-cream">
             <Package size={20} />
           </div>
 
@@ -374,7 +380,7 @@ const Products = () => {
               Products
             </h1>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted">
               Manage your store products
             </p>
           </div>
@@ -383,7 +389,7 @@ const Products = () => {
         <button
           type="button"
           onClick={openAddForm}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-black px-5 py-3 text-sm font-medium text-white hover:bg-gray-800"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-espresso px-5 py-3 text-sm font-medium  text-cream hover:bg-winter hover:text-espresso"
         >
           <Plus size={18} />
           Add Product
@@ -391,68 +397,64 @@ const Products = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-          <p className="text-sm text-gray-500">
+        <div className="rounded-2xl border border-line bg-white/60 p-5 shadow-sm">
+          <p className="text-sm text-muted">
             Total Products
           </p>
 
           <p className="mt-2 text-2xl font-semibold">
-            {products.length}
+            {summary.totalProducts}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-          <p className="text-sm text-gray-500">
+        <div className="rounded-2xl border border-line bg-white/60 p-5 shadow-sm">
+          <p className="text-sm text-muted">
             In Stock
           </p>
 
           <p className="mt-2 text-2xl font-semibold">
             {
-              products.filter(
-                (product) => product.stock > 0
-              ).length
+              summary.inStockProducts
             }
           </p>
         </div>
 
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-          <p className="text-sm text-gray-500">
+        <div className="rounded-2xl border border-line bg-white/60 p-5 shadow-sm">
+          <p className="text-sm text-muted">
             Out of Stock
           </p>
 
           <p className="mt-2 text-2xl font-semibold">
             {
-              products.filter(
-                (product) => product.stock === 0
-              ).length
+              summary.outOfStockProducts
             }
           </p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-line bg-white/60 p-4 shadow-sm">
         <div className="relative">
           <Search
             size={18}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"
           />
 
           <input
             type="text"
             value={search}
             onChange={(event) =>
-              setSearch(event.target.value)
+              handleSearchChange(event.target.value)
             }
             placeholder="Search products or categories..."
-            className="w-full rounded-xl border border-gray-200 bg-[#fffdfb] py-3 pl-11 pr-4 text-sm outline-none focus:border-gray-400"
+            className="w-full rounded-xl border border-line bg-cream py-3 pl-11 pr-4 text-sm outline-none focus:border-line"
           />
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white/60 shadow-sm">
         {loading ? (
           <div className="flex min-h-75 items-center justify-center">
-            <div className="flex items-center gap-3 text-sm text-gray-500">
+            <div className="flex items-center gap-3 text-sm text-muted">
               <Loader2
                 size={20}
                 className="animate-spin"
@@ -460,18 +462,18 @@ const Products = () => {
               Loading products...
             </div>
           </div>
-        ) : filteredProducts.length === 0 ? (
-          <div className="flex min-h-75] flex-col items-center justify-center">
+        ) : products.length === 0 ? (
+          <div className="flex min-h-75 flex-col items-center justify-center">
             <Package
               size={32}
-              className="text-gray-300"
+              className="text-muted"
             />
 
             <h3 className="mt-4 font-semibold">
               No products found
             </h3>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted">
               Try another search or add a product.
             </p>
           </div>
@@ -479,39 +481,39 @@ const Products = () => {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-100 bg-[#fffdfb] text-left">
-                  <th className="px-6 py-4 text-xs font-semibold uppercase text-gray-500">
+                <tr className="border-b border-line bg-cream-deep text-left">
+                  <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">
                     Product
                   </th>
 
-                  <th className="px-6 py-4 text-xs font-semibold uppercase text-gray-500">
+                  <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">
                     Category
                   </th>
 
-                  <th className="px-6 py-4 text-xs font-semibold uppercase text-gray-500">
+                  <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">
                     Price
                   </th>
 
-                  <th className="px-6 py-4 text-xs font-semibold uppercase text-gray-500">
+                  <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">
                     Stock
                   </th>
 
-                  <th className="px-6 py-4 text-right text-xs font-semibold uppercase text-gray-500">
+                  <th className="px-6 py-4 text-right text-xs font-semibold uppercase text-espresso/40">
                     Actions
                   </th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredProducts.map(
+                {products.map(
                   (product) => (
                     <tr
                       key={product.id}
-                      className="border-b border-gray-50 last:border-0 hover:bg-[#fffdfb]"
+                      className="border-b border-line last:border-0"
                     >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-4">
-                          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-gray-50">
+                          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cream-deep">
                             {product.image ? (
                               <img
                                 src={
@@ -526,7 +528,7 @@ const Products = () => {
                               <div className="flex h-full w-full items-center justify-center">
                                 <ImagePlus
                                   size={20}
-                                  className="text-gray-300"
+                                  className="text-muted"
                                 />
                               </div>
                             )}
@@ -537,7 +539,7 @@ const Products = () => {
                               {product.name}
                             </p>
 
-                            <p className="mt-1 max-w-70 truncate text-xs text-gray-500">
+                            <p className="mt-1 max-w-70 truncate text-xs text-muted">
                               {product.description ||
                                 "No description"}
                             </p>
@@ -546,7 +548,7 @@ const Products = () => {
                       </td>
 
                       <td className="px-6 py-4">
-                        <span className="rounded-full bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600">
+                        <span className="rounded-full bg-cream-deep px-3 py-1.5 text-xs font-medium text-muted">
                           {product.category
                             ?.name ||
                             "No category"}
@@ -581,7 +583,7 @@ const Products = () => {
                                 product
                               )
                             }
-                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-cream-deep"
                           >
                             <Eye size={16} />
                           </button>
@@ -593,7 +595,7 @@ const Products = () => {
                                 product
                               )
                             }
-                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-cream-deep"
                           >
                             <Edit size={16} />
                           </button>
@@ -620,9 +622,16 @@ const Products = () => {
         )}
       </div>
 
+      <div className="rounded-2xl border border-line bg-white/60 shadow-sm">
+        <PaginationControls
+          pagination={pagination}
+          onPageChange={handlePageChange}
+        />
+      </div>
+
       {selectedProduct && !showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/40 p-4">
+          <div className="w-full max-w-lg rounded-3xl bg-cream p-6 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">
                 Product Details
@@ -633,7 +642,7 @@ const Products = () => {
                 onClick={() =>
                   setSelectedProduct(null)
                 }
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-50"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-espresso text-cream"
               >
                 <X size={18} />
               </button>
@@ -646,10 +655,10 @@ const Products = () => {
                 className="mt-5 h-64 w-full rounded-2xl object-cover"
               />
             ) : (
-              <div className="mt-5 flex h-64 items-center justify-center rounded-2xl bg-gray-50">
+              <div className="mt-5 flex h-64 items-center justify-center rounded-2xl bg-cream-deep">
                 <ImagePlus
                   size={40}
-                  className="text-gray-300"
+                  className="text-muted"
                 />
               </div>
             )}
@@ -658,14 +667,14 @@ const Products = () => {
               {selectedProduct.name}
             </h3>
 
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm text-muted">
               {selectedProduct.description ||
                 "No description"}
             </p>
 
             <div className="mt-5 grid grid-cols-2 gap-4">
-              <div className="rounded-2xl bg-gray-50 p-4">
-                <p className="text-xs text-gray-500">
+              <div className="rounded-2xl bg-espresso text-cream p-4">
+                <p className="text-xs text-cream/80">
                   Price
                 </p>
 
@@ -677,8 +686,8 @@ const Products = () => {
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-gray-50 p-4">
-                <p className="text-xs text-gray-500">
+              <div className="rounded-2xl bg-espresso text-cream p-4">
+                <p className="text-xs text-cream/80">
                   Stock
                 </p>
 
@@ -688,8 +697,8 @@ const Products = () => {
               </div>
             </div>
 
-            <div className="mt-4 rounded-2xl bg-gray-50 p-4">
-              <p className="text-xs text-gray-500">
+            <div className="mt-4 rounded-2xl bg-espresso text-cream p-4">
+              <p className="text-xs text-cream/80">
                 Category
               </p>
 
@@ -703,9 +712,9 @@ const Products = () => {
       )}
 
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/40 p-4">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-cream shadow-2xl">
+            <div className="flex items-center justify-between border-b border-line px-6 py-5">
               <div>
                 <h2 className="text-lg font-semibold">
                   {selectedProduct
@@ -713,7 +722,7 @@ const Products = () => {
                     : "Add Product"}
                 </h2>
 
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-muted">
                   {selectedProduct
                     ? "Update product information"
                     : "Create a new product"}
@@ -726,7 +735,7 @@ const Products = () => {
                 disabled={
                   saving || uploading
                 }
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-50 disabled:opacity-50"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-espresso text-cream disabled:opacity-50"
               >
                 <X size={18} />
               </button>
@@ -741,7 +750,7 @@ const Products = () => {
                   Product Image
                 </label>
 
-                <div className="overflow-hidden rounded-2xl border border-dashed border-gray-300 bg-[#fffdfb]">
+                <div className="overflow-hidden rounded-2xl border border-dashed border-line bg-cream">
                   {form.image ? (
                     <div className="relative">
                       <img
@@ -758,7 +767,7 @@ const Products = () => {
                             ""
                           )
                         }
-                        className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white"
+                        className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-espresso/70 text-cream"
                       >
                         <X size={16} />
                       </button>
@@ -769,10 +778,10 @@ const Products = () => {
                         <>
                           <Loader2
                             size={28}
-                            className="animate-spin text-gray-400"
+                            className="animate-spin text-muted"
                           />
 
-                          <p className="mt-3 text-sm text-gray-500">
+                          <p className="mt-3 text-sm text-muted">
                             Uploading image...
                           </p>
                         </>
@@ -780,14 +789,14 @@ const Products = () => {
                         <>
                           <ImagePlus
                             size={30}
-                            className="text-gray-400"
+                            className="text-muted"
                           />
 
                           <p className="mt-3 text-sm font-medium">
                             Click to upload image
                           </p>
 
-                          <p className="mt-1 text-xs text-gray-400">
+                          <p className="mt-1 text-xs text-muted">
                             PNG, JPG or WEBP • Max
                             5MB
                           </p>
@@ -834,7 +843,7 @@ const Products = () => {
                     )
                   }
                   placeholder="Enter product name"
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-gray-400"
+                  className="w-full rounded-xl border bg-cream-deep border-line px-4 py-3 text-sm outline-none focus:border-line"
                 />
               </div>
 
@@ -853,7 +862,7 @@ const Products = () => {
                   }
                   placeholder="Enter product description"
                   rows={4}
-                  className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-gray-400"
+                  className="w-full resize-none rounded-xl border bg-cream-deep border-line px-4 py-3 text-sm outline-none focus:border-line"
                 />
               </div>
 
@@ -875,7 +884,7 @@ const Products = () => {
                       )
                     }
                     placeholder="15.99"
-                    className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-gray-400"
+                    className="w-full rounded-xl border bg-cream-deep border-line px-4 py-3 text-sm outline-none focus:border-line"
                   />
                 </div>
 
@@ -896,7 +905,7 @@ const Products = () => {
                       )
                     }
                     placeholder="20"
-                    className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-gray-400"
+                    className="w-full rounded-xl border bg-cream-deep border-line px-4 py-3 text-sm outline-none focus:border-line"
                   />
                 </div>
               </div>
@@ -914,7 +923,7 @@ const Products = () => {
                       event.target.value
                     )
                   }
-                  className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-gray-400"
+                  className="w-full rounded-xl border border-line bg-cream-deep px-4 py-3 text-sm outline-none focus:border-line"
                 >
                   <option value="">
                     Select category
@@ -933,14 +942,14 @@ const Products = () => {
                 </select>
               </div>
 
-              <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
+              <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={closeForm}
                   disabled={
                     saving || uploading
                   }
-                  className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-medium hover:bg-gray-50"
+                  className="rounded-xl border border-line px-5 py-3 text-sm font-medium hover:bg-cream-deep"
                 >
                   Cancel
                 </button>
@@ -950,7 +959,7 @@ const Products = () => {
                   disabled={
                     saving || uploading
                   }
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-black px-6 py-3 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-espresso px-6 py-3 text-sm font-medium text-cream hover:bg-espresso/80 hover:text-cream disabled:opacity-60"
                 >
                   {saving ? (
                     <>
@@ -977,5 +986,4 @@ const Products = () => {
     </div>
   );
 };
-
 export default Products;

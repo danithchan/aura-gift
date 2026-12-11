@@ -9,11 +9,26 @@
                 "port": 22
             },
             "driver": "PostgreSQL",
-            "name": "Aura Gift ",
+            "name": "Chiro Gift ",
             "username": "nikkie",
-            "database": "auragift_DB",
+            "database": "chirogift_DB",
             "password": "160805",
             "connectionTimeout": 30
-        }
+        },
+        {
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/.git/**": true,
+    "**/dist/**": true,
+    "**/build/**": true
+  },
+  "search.exclude": {
+    "**/node_modules/**": true,
+    "**/dist/**": true,
+    "**/build/**": true
+  }
+}
+        
     ]
+    
 }

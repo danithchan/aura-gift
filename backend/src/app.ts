@@ -67,13 +67,25 @@ app.use(
 // CORS
 // ==========================================
 app.set("trust proxy", 1);
-const allowedOrigins = [
+const configuredOrigins = (process.env.FRONTEND_URL ?? "")
+  .split(",")
+  .map((url) => url.trim())
+  .filter(Boolean)
+  .map((url) => {
+    const parsedUrl = new URL(url);
+
+    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+      throw new Error("FRONTEND_URL entries must use HTTP or HTTPS.");
+    }
+
+    return parsedUrl.origin;
+  });
+
+const allowedOrigins = new Set([
   "http://localhost:5173",
   "http://localhost:5174",
-  ...(process.env.FRONTEND_URL
-    ? process.env.FRONTEND_URL.split(",").map((url) => url.trim())
-    : []),
-];
+  ...configuredOrigins,
+]);
 
 app.use(
   cors({
@@ -90,11 +102,7 @@ app.use(
         );
       }
 
-      if (
-        allowedOrigins.includes(
-          origin
-        )
-      ) {
+      if (allowedOrigins.has(origin)) {
         return callback(
           null,
           true
@@ -147,7 +155,7 @@ const apiLimiter =
     windowMs:
       15 * 60 * 1000,
 
-    max: 200,
+    max: 1000,
 
     standardHeaders: true,
 
@@ -242,6 +250,15 @@ app.use("/api/favorites", favoriteRoutes);
 // ==========================================
 // HEALTH CHECK
 // ==========================================
+
+app.get(
+  "/health",
+  (_req: Request, res: Response) => {
+    return res.status(200).json({
+      status: "ok",
+    });
+  }
+);
 
 app.get(
   "/",

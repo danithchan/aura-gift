@@ -1,4 +1,10 @@
 import api from "./axios";
+import { invalidateCategoriesCache } from "./category.api";
+import { invalidateDashboardStatsCache } from "./dashboard.api";
+import type {
+  PaginatedResponse,
+  PaginationParams,
+} from "./pagination";
 
 export interface ProductCategory {
   id: number;
@@ -28,22 +34,89 @@ export interface ProductFormData {
   categoryId: number;
 }
 
+export interface AdminProductsPage extends PaginatedResponse<Product> {
+  summary: {
+    totalProducts: number;
+    inStockProducts: number;
+    outOfStockProducts: number;
+  };
+}
+
+export const getAdminProducts = async (
+  params: PaginationParams,
+  signal?: AbortSignal,
+) => {
+  const response = await api.get<AdminProductsPage>(
+    "/products/admin",
+    { params, signal },
+  );
+
+  return response.data;
+};
+
+const PRODUCTS_CACHE_MS = 15 * 1000;
+
+let productsCache:
+  | {
+      expiresAt: number;
+      promise: Promise<Product[]>;
+    }
+  | null = null;
+
+export const invalidateProductsCache = () => {
+  productsCache = null;
+};
+
 // ==========================================
 // GET ALL PRODUCTS
 // ==========================================
 
-export const getProducts = async () => {
-  const response = await api.get("/products");
+export const getProducts = () => {
+  const now = Date.now();
 
-  return response.data;
+  if (
+    productsCache &&
+    (productsCache.expiresAt === 0 ||
+      productsCache.expiresAt > now)
+  ) {
+    return productsCache.promise;
+  }
+
+  const promise = api
+    .get<Product[]>("/products")
+    .then((response) => response.data)
+    .then((data) => {
+      if (productsCache?.promise === promise) {
+        productsCache.expiresAt = Date.now() + PRODUCTS_CACHE_MS;
+      }
+
+      return data;
+    })
+    .catch((error: unknown) => {
+      if (productsCache?.promise === promise) {
+        productsCache = null;
+      }
+
+      throw error;
+    });
+
+  productsCache = {
+    expiresAt: 0,
+    promise,
+  };
+
+  return promise;
 };
 
 // ==========================================
 // GET PRODUCT BY ID
 // ==========================================
 
-export const getProductById = async (id: number) => {
-  const response = await api.get("/products/" + id);
+export const getProductById = async (
+  id: number,
+  signal?: AbortSignal
+) => {
+  const response = await api.get("/products/" + id, { signal });
 
   return response.data;
 };
@@ -60,6 +133,9 @@ export const createProduct = async (
     data,
   );
 
+  invalidateProductsCache();
+  invalidateCategoriesCache();
+  invalidateDashboardStatsCache();
   return response.data;
 };
 
@@ -76,6 +152,9 @@ export const updateProduct = async (
     data,
   );
 
+  invalidateProductsCache();
+  invalidateCategoriesCache();
+  invalidateDashboardStatsCache();
   return response.data;
 };
 
@@ -90,6 +169,9 @@ export const deleteProduct = async (
     "/products/" + id,
   );
 
+  invalidateProductsCache();
+  invalidateCategoriesCache();
+  invalidateDashboardStatsCache();
   return response.data;
 };
 

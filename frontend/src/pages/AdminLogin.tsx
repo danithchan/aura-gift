@@ -10,12 +10,12 @@ import {
 
 import { login } from "../api/auth.api";
 import { useAuth } from "../context/AuthContext";
-
+import { useToast } from "../context/ToastContext";
 function AdminLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-
+const { showToast } = useToast();
   const navigate = useNavigate();
 
   // IMPORTANT:
@@ -25,78 +25,59 @@ function AdminLogin() {
   // ==========================================
   // ADMIN LOGIN
   // ==========================================
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+const handleLogin = async (e: React.FormEvent) => {
+  e.preventDefault();
 
-    // Check empty fields
-    if (!email || !password) {
-      alert("Please enter your admin email and password.");
+  if (!email || !password) {
+    showToast("Please enter your admin email and password.", "error");
+    return;
+  }
+
+  try {
+    setLoading(true);
+
+    const data = await login(email, password);
+
+    if (data.user.role !== "ADMIN") {
+      showToast("Access denied. Admin account required.", "error");
       return;
     }
 
-    try {
-      setLoading(true);
+    loginAdmin(data.token, data.user);
 
-      // ==========================================
-      // CALL BACKEND LOGIN API
-      // ==========================================
-      const data = await login(email, password);
+    showToast("Admin login successful.");
 
-      console.log("Admin login response:", data);
-
-      // ==========================================
-      // CHECK ADMIN ROLE
-      // ==========================================
-      if (data.user.role !== "ADMIN") {
-        alert("Access denied. Admin account required.");
-        return;
-      }
-
-      // ==========================================
-      // SAVE ADMIN SESSION
-      // ==========================================
-      loginAdmin(data.token, data.user);
-
-      console.log("Admin session saved successfully.");
-
-      alert("Admin login successful!");
-
-      // ==========================================
-      // REDIRECT TO ADMIN DASHBOARD
-      // ==========================================
-      navigate("/admin", {
-        replace: true,
-      });
-    } catch (error: any) {
-      console.error("Admin login error:", error);
-
-      alert(
-        error?.response?.data?.message ||
-          "Admin login failed. Please check your email and password."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+    navigate("/admin", { replace: true });
+  } catch (error: any) {
+    console.error("Admin login error:", error);
+    showToast(
+      error?.response?.data?.message ||
+        "Admin login failed. Please check your email and password.",
+      "error"
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
-    <div className="min-h-screen bg-[#faf9f7] text-black">
+    <div className="min-h-screen bg-cream text-black">
       {/* ==========================================
           TOP NAVIGATION
       ========================================== */}
-      <header className="border-b border-black/10 bg-white/80 backdrop-blur-md">
+      <header className="border-b border-black/10 bg-cream backdrop-blur-md">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
           {/* Back to Shop */}
           <Link
             to="/"
-            className="flex items-center gap-2 text-sm text-black/60 transition hover:text-black"
+            className="flex items-center gap-2 text-sm text-espresso transition hover:text-black/50"
           >
             <ArrowLeft size={16} strokeWidth={1.5} />
             Back to shop
           </Link>
 
           {/* Logo */}
-          <Link to="/" className="font-serif text-2xl">
+          <Link to="/" className="font-serif text-2xl text-espresso transition hover:text-black/50">
             chiro
           </Link>
 
@@ -109,11 +90,11 @@ function AdminLogin() {
           MAIN LOGIN SECTION
       ========================================== */}
       <main className="flex min-h-[calc(100vh-81px)] items-center justify-center px-6 py-12">
-        <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-black/10 bg-white shadow-[0_20px_60px_rgba(0,0,0,0.06)] lg:grid-cols-2">
+        <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-black/10 bg-cream shadow-[0_20px_60px_rgba(0,0,0,0.06)] lg:grid-cols-2">
           {/* ==========================================
               LEFT SIDE
           ========================================== */}
-          <div className="relative hidden overflow-hidden bg-black p-10 text-white lg:flex lg:min-h-162.5 lg:flex-col lg:justify-between">
+          <div className="relative hidden overflow-hidden bg-espresso p-10 text-white lg:flex lg:min-h-162.5 lg:flex-col lg:justify-between">
             {/* Decorative Circle - Top Right */}
             <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full border border-white/10" />
 
@@ -240,7 +221,7 @@ function AdminLogin() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="group flex w-full items-center justify-between rounded-full bg-black px-5 py-4 text-sm font-medium text-white transition hover:bg-black/80 disabled:cursor-not-allowed disabled:bg-black/30"
+                  className="group flex w-full items-center justify-between rounded-full bg-espresso px-5 py-4 text-sm font-medium text-white transition hover:bg-winter/80 hover:text-espresso disabled:cursor-not-allowed disabled:bg-black/30"
                 >
                   <span>
                     {loading ? "Signing in..." : "Admin Sign In"}
@@ -278,14 +259,13 @@ function AdminLogin() {
             </div>
           </div>
         </div>
-      </main>
-
+      </main> 
       {/* FOOTER */}
-      <footer className="border-t border-black/10 bg-white px-6 py-7">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 sm:flex-row">
+      <footer className="border-t border-black/10 bg-espresso px-6 py-7">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 sm:flex-row text-center text-cream">
           <p className="font-serif text-lg">chiro</p>
 
-          <p className="text-xs text-black/40">
+          <p className="text-xs text-cream">
             © {new Date().getFullYear()} Chiro. All rights reserved.
           </p>
         </div>
@@ -293,5 +273,4 @@ function AdminLogin() {
     </div>
   );
 }
-
 export default AdminLogin;

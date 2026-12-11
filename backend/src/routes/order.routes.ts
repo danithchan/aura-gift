@@ -6,6 +6,7 @@ import {
   getOrderById,
   updateOrderStatus,
   getAllOrders,
+  cancelMyOrder,
 } from "../controllers/order.controller";
 
 import {
@@ -48,7 +49,12 @@ router.get(
   authMiddleware,
   getOrderById
 );
-
+// CANCEL MY ORDER (customer)
+router.put(
+  "/:id/cancel",
+  authMiddleware,
+  cancelMyOrder
+);
 // UPDATE ORDER STATUS
 router.put(
   "/:id/status",

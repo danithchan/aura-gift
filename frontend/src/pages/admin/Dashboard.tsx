@@ -1,6 +1,6 @@
 import {
   useCallback,
-  useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -20,10 +20,14 @@ import {
 
 import {
   getDashboardStats,
+  invalidateDashboardStatsCache,
   type DashboardStats,
 } from "../../api/dashboard.api";
+import { useToast } from "../../context/ToastContext";
+import { useVisibilityPolling } from "../../hooks/useVisibilityPolling";
 
 const Dashboard = () => {
+  const { showToast } = useToast();
   const [dashboard, setDashboard] =
     useState<DashboardStats | null>(null);
 
@@ -31,17 +35,52 @@ const Dashboard = () => {
     useState(true);
 
   const [error, setError] = useState("");
+  const lastOrderCount = useRef<number | null>(null);
+  const initialLoadDone = useRef(false);
+  const requestGenerationRef = useRef(0);
+
+  const applyDashboard = useCallback(
+    (data: DashboardStats, notifyForNewOrders: boolean) => {
+      const previousOrderCount = lastOrderCount.current;
+
+      if (
+        notifyForNewOrders &&
+        previousOrderCount !== null &&
+        data.summary.totalOrders > previousOrderCount
+      ) {
+        const newOrderCount =
+          data.summary.totalOrders - previousOrderCount;
+
+        showToast(
+          `${newOrderCount} new customer order${newOrderCount === 1 ? "" : "s"} received.`,
+        );
+      }
+
+      lastOrderCount.current = data.summary.totalOrders;
+      setDashboard(data);
+      setError("");
+    },
+    [showToast],
+  );
 
   const loadDashboard = useCallback(
     async () => {
+      const requestGeneration =
+        ++requestGenerationRef.current;
+
       try {
+        setLoading(true);
         setError("");
+        invalidateDashboardStatsCache();
 
         const data =
           await getDashboardStats();
 
-        setDashboard(data);
+        if (requestGeneration !== requestGenerationRef.current) return;
+        applyDashboard(data, true);
       } catch (error) {
+        if (requestGeneration !== requestGenerationRef.current) return;
+
         console.error(
           "Failed to load dashboard:",
           error
@@ -51,21 +90,57 @@ const Dashboard = () => {
           "Failed to load dashboard data."
         );
       } finally {
-        setLoading(false);
+        if (requestGeneration === requestGenerationRef.current) {
+          setLoading(false);
+        }
       }
     },
-    []
+    [applyDashboard]
   );
 
-  // Load dashboard once when page opens
-  useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+  const refreshDashboard = useCallback(async (signal: AbortSignal) => {
+    const isInitialLoad = !initialLoadDone.current;
+    const requestGeneration =
+      ++requestGenerationRef.current;
+
+    try {
+      const data = await getDashboardStats(signal);
+
+      if (
+        signal.aborted ||
+        requestGeneration !== requestGenerationRef.current
+      ) return;
+      applyDashboard(data, !isInitialLoad);
+    } catch (error) {
+      if (
+        signal.aborted ||
+        requestGeneration !== requestGenerationRef.current
+      ) return;
+
+      if (isInitialLoad) {
+        console.error("Failed to load dashboard:", error);
+        setError("Failed to load dashboard data.");
+      } else {
+        console.error("Failed to check for new orders:", error);
+      }
+    } finally {
+      if (
+        !signal.aborted &&
+        requestGeneration === requestGenerationRef.current &&
+        isInitialLoad
+      ) {
+        initialLoadDone.current = true;
+        setLoading(false);
+      }
+    }
+  }, [applyDashboard]);
+
+  useVisibilityPolling(refreshDashboard, 60_000);
 
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex items-center gap-3 text-black/45">
+        <div className="flex items-center gap-3 text-muted">
           <Loader2
             size={20}
             className="animate-spin"
@@ -85,20 +160,20 @@ const Dashboard = () => {
         <XCircle
           size={32}
           strokeWidth={1.4}
-          className="text-black/40"
+          className="text-muted"
         />
 
         <h2 className="mt-4 font-serif text-2xl">
           Unable to load dashboard
         </h2>
 
-        <p className="mt-2 text-sm text-black/45">
+        <p className="mt-2 text-sm text-muted">
           {error}
         </p>
 
         <button
           onClick={loadDashboard}
-          className="mt-6 rounded-full bg-black px-6 py-3 text-sm text-white transition hover:bg-black/80"
+          className="mt-6 rounded-full bg-espresso px-6 py-3 text-sm text-cream transition hover:bg-winter hover:text-espresso"
         >
           Try Again
         </button>
@@ -186,18 +261,18 @@ const Dashboard = () => {
       ========================= */}
 
       <div>
-        <p className="text-[10px] uppercase tracking-[0.25em] text-gray-400">
+        <p className="text-[10px] uppercase tracking-[0.25em] text-muted">
           Overview
         </p>
 
         <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
 
           <div>
-            <h1 className="font-serif text-4xl tracking-tight text-black">
+            <h1 className="font-serif text-4xl tracking-tight text-espresso">
               Dashboard
             </h1>
 
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm text-muted">
               Welcome back. Here's what's
               happening with your store.
             </p>
@@ -205,7 +280,7 @@ const Dashboard = () => {
 
           <button
             onClick={loadDashboard}
-            className="flex w-fit items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2.5 text-xs text-gray-600 transition hover:border-black/20 hover:text-black"
+            className="flex w-fit items-center gap-2 rounded-full border border-line bg-espresso px-4 py-2.5 text-xs text-cream transition hover:border-espresso hover:bg-winter hover:text-espresso"
           >
             <ArrowUpRight size={14} />
 
@@ -227,12 +302,12 @@ const Dashboard = () => {
           return (
             <div
               key={card.title}
-              className="rounded-2xl border border-black/10 bg-white p-5 transition hover:border-black/20"
+              className="rounded-2xl border border-line bg-white/60 p-5 transition hover:border-espresso/40"
             >
 
               <div className="flex items-start justify-between">
 
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f8f5f2]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-winter/60">
 
                   <Icon
                     size={19}
@@ -244,20 +319,20 @@ const Dashboard = () => {
                 <ArrowUpRight
                   size={15}
                   strokeWidth={1.4}
-                  className="text-black/25"
+                  className="text-muted/60"
                 />
 
               </div>
 
-              <p className="mt-6 text-xs uppercase tracking-[0.15em] text-gray-400">
+              <p className="mt-6 text-xs uppercase tracking-[0.15em] text-muted">
                 {card.title}
               </p>
 
-              <p className="mt-2 font-serif text-3xl text-black">
+              <p className="mt-2 font-serif text-3xl text-espresso">
                 {card.value}
               </p>
 
-              <p className="mt-2 text-xs text-gray-400">
+              <p className="mt-2 text-xs text-muted">
                 {card.description}
               </p>
 
@@ -275,12 +350,12 @@ const Dashboard = () => {
 
         {/* ORDER STATUS */}
 
-        <section className="rounded-2xl border border-black/10 bg-white p-6">
+        <section className="rounded-2xl border border-line bg-white/60 p-6">
 
           <div className="flex items-center justify-between">
 
             <div>
-              <p className="text-[10px] uppercase tracking-[0.22em] text-gray-400">
+              <p className="text-[10px] uppercase tracking-[0.22em] text-cream/60">
                 Orders
               </p>
 
@@ -292,7 +367,7 @@ const Dashboard = () => {
             <ShoppingCart
               size={20}
               strokeWidth={1.4}
-              className="text-black/30"
+              className="text-muted"
             />
 
           </div>
@@ -305,12 +380,12 @@ const Dashboard = () => {
               return (
                 <div
                   key={item.key}
-                  className="rounded-xl bg-[#faf9f7] p-4"
+                  className="rounded-xl border border-line bg-cream/60 p-4"
                 >
 
                   <div className="flex items-center justify-between">
 
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-winter/60">
 
                       <Icon
                         size={17}
@@ -325,7 +400,7 @@ const Dashboard = () => {
 
                   </div>
 
-                  <p className="mt-4 text-xs uppercase tracking-[0.12em] text-gray-500">
+                  <p className="mt-4 text-xs uppercase tracking-[0.12em] text-muted">
                     {item.label}
                   </p>
 
@@ -339,12 +414,12 @@ const Dashboard = () => {
 
         {/* SALES */}
 
-        <section className="rounded-2xl bg-black p-6 text-white">
+        <section className="rounded-2xl bg-espresso p-6 text-cream">
 
           <div className="flex items-start justify-between">
 
             <div>
-              <p className="text-[10px] uppercase tracking-[0.22em] text-white/40">
+              <p className="text-[10px] uppercase tracking-[0.22em] text-cream/60">
                 Revenue
               </p>
 
@@ -353,7 +428,7 @@ const Dashboard = () => {
               </h2>
             </div>
 
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-cream/10">
 
               <DollarSign
                 size={18}
@@ -364,19 +439,19 @@ const Dashboard = () => {
 
           </div>
 
-          <div className="mt-10 border-t border-white/10 pt-5">
+          <div className="mt-10 border-t border-cream/15 pt-5">
 
             <div className="flex items-center gap-2 text-sm">
 
               <ArrowUpRight size={15} />
 
-              <span className="text-white/60">
+              <span className="text-cream/70">
                 Current total revenue
               </span>
 
             </div>
 
-            <p className="mt-2 text-xs leading-5 text-white/35">
+            <p className="mt-2 text-xs leading-5 text-cream/50">
               Cancelled orders are excluded from
               the total sales calculation.
             </p>
@@ -391,13 +466,13 @@ const Dashboard = () => {
           RECENT ORDERS
       ========================= */}
 
-      <section className="overflow-hidden rounded-2xl border border-black/10 bg-white">
+      <section className="overflow-hidden rounded-2xl border border-line bg-white/60">
 
-        <div className="flex flex-col justify-between gap-4 border-b border-black/10 p-6 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-4 border-b border-line p-6 sm:flex-row sm:items-center">
 
           <div>
 
-            <p className="text-[10px] uppercase tracking-[0.22em] text-gray-400">
+            <p className="text-[10px] uppercase tracking-[0.22em] text-muted">
               Latest activity
             </p>
 
@@ -407,7 +482,7 @@ const Dashboard = () => {
 
           </div>
 
-          <span className="rounded-full bg-[#f8f5f2] px-4 py-2 text-[10px] uppercase tracking-[0.15em] text-gray-500">
+          <span className="rounded-full bg-winter/60 px-4 py-2 text-[10px] uppercase tracking-[0.15em] text-espresso">
             {recentOrders.length} Orders
           </span>
 
@@ -420,10 +495,10 @@ const Dashboard = () => {
             <ShoppingCart
               size={28}
               strokeWidth={1.3}
-              className="text-black/25"
+              className="text-muted/60"
             />
 
-            <p className="mt-4 text-sm text-gray-400">
+            <p className="mt-4 text-sm text-muted">
               No orders yet.
             </p>
 
@@ -437,29 +512,29 @@ const Dashboard = () => {
 
               <thead>
 
-                <tr className="border-b border-black/10 text-left">
+                <tr className="border-b border-line text-left">
 
-                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-gray-400">
+                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-muted">
                     Order
                   </th>
 
-                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-gray-400">
+                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-muted">
                     Customer
                   </th>
 
-                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-gray-400">
+                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-muted">
                     Items
                   </th>
 
-                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-gray-400">
+                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-muted">
                     Total
                   </th>
 
-                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-gray-400">
+                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-muted">
                     Status
                   </th>
 
-                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-gray-400">
+                  <th className="px-6 py-4 text-[10px] font-medium uppercase tracking-[0.15em] text-muted">
                     Date
                   </th>
 
@@ -481,7 +556,7 @@ const Dashboard = () => {
                   return (
                     <tr
                       key={order.id}
-                      className="border-b border-black/5 last:border-b-0"
+                      className="border-b border-line/70 last:border-b-0"
                     >
 
                       <td className="px-6 py-5">
@@ -499,7 +574,7 @@ const Dashboard = () => {
                               "Unknown Customer"}
                           </p>
 
-                          <p className="mt-1 text-xs text-gray-400">
+                          <p className="mt-1 text-xs text-muted">
                             {order.user?.email ||
                               "No email"}
                           </p>
@@ -510,7 +585,7 @@ const Dashboard = () => {
 
                       <td className="px-6 py-5">
 
-                        <span className="text-sm text-gray-600">
+                        <span className="text-sm text-muted">
                           {itemCount}
                         </span>
 
@@ -529,7 +604,7 @@ const Dashboard = () => {
 
                       <td className="px-6 py-5">
 
-                        <span className="inline-flex rounded-full bg-[#f8f5f2] px-3 py-1.5 text-[10px] font-medium uppercase -tracking-widest text-gray-600">
+                        <span className="inline-flex rounded-full bg-winter/60 px-3 py-1.5 text-[10px] font-medium uppercase -tracking-widest text-espresso">
                           {order.status}
                         </span>
 
@@ -537,7 +612,7 @@ const Dashboard = () => {
 
                       <td className="px-6 py-5">
 
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-muted">
                           {new Date(
                             order.createdAt
                           ).toLocaleDateString(

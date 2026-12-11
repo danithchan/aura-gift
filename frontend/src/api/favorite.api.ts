@@ -18,8 +18,10 @@ export interface Favorite {
 }
 
 // Get current user's favorites
-export const getFavorites = async (): Promise<Favorite[]> => {
-  const response = await api.get<Favorite[]>("/favorites");
+export const getFavorites = async (
+  signal?: AbortSignal
+): Promise<Favorite[]> => {
+  const response = await api.get<Favorite[]>("/favorites", { signal });
 
   return response.data;
 };

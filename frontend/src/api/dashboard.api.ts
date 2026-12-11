@@ -1,5 +1,7 @@
 import api from "./axios";
 
+const DASHBOARD_STATS_CACHE_MS = 15 * 1000;
+
 export interface DashboardSummary {
   totalProducts: number;
   totalCustomers: number;
@@ -51,11 +53,53 @@ export interface DashboardStats {
   recentOrders: DashboardOrder[];
 }
 
-export const getDashboardStats =
-  async (): Promise<DashboardStats> => {
-    const response = await api.get(
-      "/dashboard/stats"
-    );
+let dashboardStatsCache:
+  | {
+      expiresAt: number;
+      promise: Promise<DashboardStats>;
+    }
+  | null = null;
 
-    return response.data;
+export const invalidateDashboardStatsCache = () => {
+  dashboardStatsCache = null;
+};
+
+export const getDashboardStats = (
+  signal?: AbortSignal
+): Promise<DashboardStats> => {
+  const now = Date.now();
+
+  if (
+    dashboardStatsCache &&
+    (dashboardStatsCache.expiresAt === 0 ||
+      dashboardStatsCache.expiresAt > now)
+  ) {
+    return dashboardStatsCache.promise;
+  }
+
+  const promise = api
+    .get<DashboardStats>("/dashboard/stats", { signal })
+    .then((response) => response.data)
+    .then((data) => {
+      if (dashboardStatsCache?.promise === promise) {
+        dashboardStatsCache.expiresAt =
+          Date.now() + DASHBOARD_STATS_CACHE_MS;
+      }
+
+      return data;
+    })
+    .catch((error: unknown) => {
+      if (dashboardStatsCache?.promise === promise) {
+        dashboardStatsCache = null;
+      }
+
+      throw error;
+    });
+
+  dashboardStatsCache = {
+    expiresAt: 0,
+    promise,
   };
+
+  return promise;
+};

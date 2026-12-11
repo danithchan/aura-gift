@@ -1,6 +1,7 @@
 import {
-  useEffect,
+  useCallback,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -22,7 +23,9 @@ import {
   deleteCategory,
   type Category,
 } from "../../api/category.api";
-
+import { useToast } from "../../context/ToastContext";
+import { getApiErrorMessage } from "../../utils/apiError";
+import { useVisibilityPolling } from "../../hooks/useVisibilityPolling";
 interface CategoryFormState {
   name: string;
   description: string;
@@ -34,6 +37,7 @@ const emptyForm: CategoryFormState = {
 };
 
 function Categories() {
+   const { showToast } = useToast();
   const [categories, setCategories] =
     useState<Category[]>([]);
 
@@ -57,6 +61,7 @@ function Categories() {
 
   const [form, setForm] =
     useState<CategoryFormState>(emptyForm);
+  const categoriesRequestGenerationRef = useRef(0);
 
   // ==========================================
   // LOAD CATEGORIES
@@ -65,6 +70,9 @@ function Categories() {
   const loadCategories = async (
     showLoading = false
   ) => {
+    const requestGeneration =
+      ++categoriesRequestGenerationRef.current;
+
     try {
       if (showLoading) {
         setLoading(true);
@@ -72,64 +80,69 @@ function Categories() {
 
       const data = await getCategories();
 
-      setCategories(data);
+      if (requestGeneration === categoriesRequestGenerationRef.current) {
+        setCategories(data);
+      }
     } catch (error) {
+      if (requestGeneration !== categoriesRequestGenerationRef.current) {
+        return;
+      }
+
       console.error(
         "Failed to load categories:",
         error
       );
 
       if (showLoading) {
-        alert(
-          "Failed to load categories."
-        );
+        showToast("Failed to load categories.", "error");
       }
     } finally {
-      if (showLoading) {
+      if (
+        showLoading &&
+        requestGeneration === categoriesRequestGenerationRef.current
+      ) {
         setLoading(false);
       }
     }
   };
 
-  // ==========================================
-  // INITIAL LOAD + AUTO REFRESH
-  // ==========================================
+  const refreshCategories = useCallback(async (signal: AbortSignal) => {
+    const requestGeneration =
+      ++categoriesRequestGenerationRef.current;
 
-  useEffect(() => {
-    let isMounted = true;
+    try {
+      const data = await getCategories(signal);
 
-    const refreshCategories = async () => {
-      try {
-        const data = await getCategories();
-
-        if (isMounted) {
-          setCategories(data);
-        }
-      } catch (error) {
-        console.error(
-          "Failed to refresh categories:",
-          error
-        );
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+      if (
+        signal.aborted ||
+        requestGeneration !== categoriesRequestGenerationRef.current
+      ) {
+        return;
       }
-    };
+      setCategories(data);
+    } catch (error) {
+      if (
+        signal.aborted ||
+        requestGeneration !== categoriesRequestGenerationRef.current
+      ) {
+        return;
+      }
 
-    // Load immediately
-    refreshCategories();
-
-    // Refresh every 5 seconds
-    const interval = window.setInterval(() => {
-      refreshCategories();
-    }, 5000);
-
-    return () => {
-      isMounted = false;
-      window.clearInterval(interval);
-    };
+      console.error(
+        "Failed to refresh categories:",
+        error
+      );
+    } finally {
+      if (
+        !signal.aborted &&
+        requestGeneration === categoriesRequestGenerationRef.current
+      ) {
+        setLoading(false);
+      }
+    }
   }, []);
+
+  useVisibilityPolling(refreshCategories, 60_000);
 
   // ==========================================
   // FILTER
@@ -242,12 +255,9 @@ function Categories() {
       form.description.trim();
 
     if (!categoryName) {
-      alert(
-        "Category name is required."
-      );
-
-      return;
-    }
+  showToast("Category name is required.", "error");
+  return;
+}
 
     try {
       setSaving(true);
@@ -262,9 +272,7 @@ function Categories() {
           }
         );
 
-        alert(
-          "Category updated successfully."
-        );
+       showToast("Category updated successfully.");
       } else {
         await createCategory({
           name: categoryName,
@@ -272,9 +280,7 @@ function Categories() {
             categoryDescription,
         });
 
-        alert(
-          "Category created successfully."
-        );
+      showToast("Category created successfully.");
       }
 
       setShowForm(false);
@@ -283,20 +289,14 @@ function Categories() {
 
       // Refresh after create/update
       await loadCategories(false);
-    } catch (error: any) {
-      console.error(
-        "Save category error:",
-        error
+    } catch (error: unknown) {
+      console.error("Save category error:", error);
+      showToast(
+        getApiErrorMessage(error, "Failed to save category."),
+        "error"
       );
-
-      alert(
-        error?.response?.data?.message ||
-          "Failed to save category."
-      );
-    } finally {
-      setSaving(false);
     }
-  };
+}
 
   // ==========================================
   // DELETE CATEGORY
@@ -309,16 +309,14 @@ function Categories() {
       category._count?.products || 0;
 
     if (productCount > 0) {
-      alert(
-        `This category contains ${productCount} product${
-          productCount > 1
-            ? "s"
-            : ""
-        }. Please remove or move the products first.`
-      );
-
-      return;
-    }
+  showToast(
+    `This category contains ${productCount} product${
+      productCount > 1 ? "s" : ""
+    }. Please remove or move the products first.`,
+    "error"
+  );
+  return;
+}
 
     const confirmed =
       window.confirm(
@@ -336,6 +334,7 @@ function Categories() {
         category.id
       );
 
+      categoriesRequestGenerationRef.current += 1;
       setCategories((current) =>
         current.filter(
           (item) =>
@@ -343,21 +342,13 @@ function Categories() {
         )
       );
 
-      alert(
-        "Category deleted successfully."
+      showToast("Category deleted successfully.");
+    } catch (error: unknown) {
+      console.error("Delete category error:", error);
+      showToast(
+        getApiErrorMessage(error, "Failed to delete category."),
+        "error"
       );
-    } catch (error: any) {
-      console.error(
-        "Delete category error:",
-        error
-      );
-
-      alert(
-        error?.response?.data?.message ||
-          "Failed to delete category."
-      );
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -371,7 +362,7 @@ function Categories() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-black/40">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-espresso/40">
             Product Management
           </p>
 
@@ -379,7 +370,7 @@ function Categories() {
             Categories
           </h1>
 
-          <p className="mt-2 text-sm text-black/45">
+          <p className="mt-2 text-sm text-espresso/45">
             Manage your product categories.
           </p>
         </div>
@@ -387,7 +378,7 @@ function Categories() {
         <button
           type="button"
           onClick={openAddForm}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-medium text-white transition hover:bg-black/80"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-espresso px-4 py-3 text-sm font-medium text-cream transition hover:bg-espresso/80"
         >
           <Plus size={17} />
 
@@ -400,13 +391,13 @@ function Categories() {
           SEARCH
       ========================================== */}
 
-      <div className="rounded-2xl border border-black/8 bg-white p-4">
+      <div className="rounded-2xl border border-line/10 bg-cream p-4">
 
         <div className="relative">
 
           <Search
             size={17}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-black/35"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-espresso/35"
           />
 
           <input
@@ -418,7 +409,7 @@ function Categories() {
               )
             }
             placeholder="Search categories..."
-            className="w-full rounded-xl border border-black/10 bg-[#fffdfb] py-3 pl-10 pr-4 text-sm outline-none transition placeholder:text-black/30 focus:border-black/30"
+            className="w-full rounded-xl border border-line/90 bg-cream-deep py-3 pl-10 pr-4 text-sm outline-none transition placeholder:text-espresso/30 focus:border-line/30"
           />
 
         </div>
@@ -433,17 +424,17 @@ function Categories() {
 
         {/* Total */}
 
-        <div className="rounded-2xl border border-black/8 bg-white p-4">
+        <div className="rounded-2xl border border-line/90 bg-white/60 p-4">
 
           <div className="flex items-center justify-between">
 
-            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-black/40">
+            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-espresso/40">
               Total
             </p>
 
             <FolderOpen
               size={17}
-              className="text-black/35"
+              className="text-espresso/35"
             />
 
           </div>
@@ -456,17 +447,17 @@ function Categories() {
 
         {/* Products */}
 
-        <div className="rounded-2xl border border-black/8 bg-white p-4">
+        <div className="rounded-2xl border border-line/90 bg-white/60 p-4">
 
           <div className="flex items-center justify-between">
 
-            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-black/40">
+            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-espresso/40">
               Products
             </p>
 
             <Package
               size={17}
-              className="text-black/35"
+              className="text-espresso/35"
             />
 
           </div>
@@ -479,17 +470,17 @@ function Categories() {
 
         {/* Showing */}
 
-        <div className="col-span-2 rounded-2xl border border-black/8 bg-white p-4 sm:col-span-1">
+        <div className="col-span-2 rounded-2xl border border-line/90 bg-white/60 p-4 sm:col-span-1">
 
           <div className="flex items-center justify-between">
 
-            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-black/40">
+            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-espresso/40">
               Showing
             </p>
 
             <FolderOpen
               size={17}
-              className="text-black/35"
+              className="text-espresso/35"
             />
 
           </div>
@@ -506,7 +497,7 @@ function Categories() {
           CATEGORY LIST
       ========================================== */}
 
-      <div className="overflow-hidden rounded-2xl border border-black/8 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line/90 bg-white/60">
 
         {loading ? (
 
@@ -514,7 +505,7 @@ function Categories() {
 
             <Loader2
               size={24}
-              className="animate-spin text-black/40"
+              className="animate-spin text-espresso/40"
             />
 
           </div>
@@ -524,11 +515,11 @@ function Categories() {
 
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
 
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-black/5">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-espresso/5">
 
               <FolderOpen
                 size={24}
-                className="text-black/30"
+                className="text-espresso/30"
               />
 
             </div>
@@ -537,7 +528,7 @@ function Categories() {
               No categories found
             </h3>
 
-            <p className="mt-2 max-w-sm text-sm text-black/40">
+            <p className="mt-2 max-w-sm text-sm text-espresso/40">
               {search
                 ? "Try a different search keyword."
                 : "Create your first category to get started."}
@@ -549,7 +540,7 @@ function Categories() {
                 onClick={
                   openAddForm
                 }
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm font-medium text-white"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-espresso px-4 py-2.5 text-sm font-medium text-cream"
               >
                 <Plus size={16} />
 
@@ -573,21 +564,21 @@ function Categories() {
 
                 <thead>
 
-                  <tr className="border-b border-black/8 bg-[#fffdfb]">
+                  <tr className="border-b border-line/90 bg-cream-deep">
 
-                    <th className="px-6 py-4 text-left text-[10px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                    <th className="px-6 py-4 text-left text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                       Category
                     </th>
 
-                    <th className="px-6 py-4 text-left text-[10px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                    <th className="px-6 py-4 text-left text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                       Description
                     </th>
 
-                    <th className="px-6 py-4 text-left text-[10px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                    <th className="px-6 py-4 text-left text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                       Products
                     </th>
 
-                    <th className="px-6 py-4 text-right text-[10px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                    <th className="px-6 py-4 text-right text-[10px] font-semibold uppercase tracking-[0.16em] text-espresso/40">
                       Actions
                     </th>
 
@@ -604,7 +595,7 @@ function Categories() {
                         key={
                           category.id
                         }
-                        className="border-b border-black/5 last:border-b-0"
+                        className="border-b border-line/5 last:border-b-0"
                       >
 
                         {/* Category */}
@@ -613,11 +604,11 @@ function Categories() {
 
                           <div className="flex items-center gap-3">
 
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/5">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-espresso/5">
 
                               <FolderOpen
                                 size={17}
-                                className="text-black/50"
+                                className="text-espresso/50"
                               />
 
                             </div>
@@ -630,7 +621,7 @@ function Categories() {
                                 }
                               </p>
 
-                              <p className="mt-0.5 text-[11px] text-black/35">
+                              <p className="mt-0.5 text-[11px] text-espresso/35">
                                 ID #
                                 {
                                   category.id
@@ -647,7 +638,7 @@ function Categories() {
 
                         <td className="max-w-md px-6 py-5">
 
-                          <p className="line-clamp-2 text-sm text-black/50">
+                          <p className="line-clamp-2 text-sm text-espresso/50">
                             {category.description ||
                               "No description"}
                           </p>
@@ -658,7 +649,7 @@ function Categories() {
 
                         <td className="px-6 py-5">
 
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/5 px-3 py-1.5 text-xs">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-espresso/5 px-3 py-1.5 text-xs">
 
                             <Package
                               size={13}
@@ -685,7 +676,7 @@ function Categories() {
                                   category
                                 )
                               }
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-black/10 transition hover:bg-black/5"
+                             className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-cream-deep"
                               title="Edit"
                             >
                               <Pencil
@@ -704,7 +695,7 @@ function Categories() {
                                 deletingId ===
                                 category.id
                               }
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-black/10 transition hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                               className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-100 text-red-500 hover:bg-red-50"
                               title="Delete"
                             >
 
@@ -761,11 +752,11 @@ function Categories() {
 
                       <div className="flex min-w-0 items-center gap-3">
 
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/5">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-espresso/5">
 
                           <FolderOpen
                             size={17}
-                            className="text-black/50"
+                            className="text-espresso/50"
                           />
 
                         </div>
@@ -778,7 +769,7 @@ function Categories() {
                             }
                           </h3>
 
-                          <p className="mt-0.5 text-[10px] text-black/35">
+                          <p className="mt-0.5 text-[10px] text-espresso/35">
                             ID #
                             {
                               category.id
@@ -789,7 +780,7 @@ function Categories() {
 
                       </div>
 
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/5 px-2.5 py-1 text-[10px]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-espresso/5 px-2.5 py-1 text-[10px]">
 
                         <Package
                           size={11}
@@ -803,7 +794,7 @@ function Categories() {
 
                     </div>
 
-                    <p className="mt-3 text-xs leading-5 text-black/50">
+                    <p className="mt-3 text-xs leading-5 text-espresso/50">
                       {category.description ||
                         "No description"}
                     </p>
@@ -817,7 +808,7 @@ function Categories() {
                             category
                           )
                         }
-                        className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-black/10 py-2.5 text-xs font-medium transition hover:bg-black/5"
+                        className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line/10 py-2.5 text-xs font-medium transition hover:bg-espresso/5"
                       >
                         <Pencil
                           size={14}
@@ -837,7 +828,7 @@ function Categories() {
                           deletingId ===
                           category.id
                         }
-                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-black py-2.5 text-xs font-medium text-white transition hover:bg-black/80 disabled:opacity-40"
+                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-espresso py-2.5 text-xs font-medium text-cream transition hover:bg-espresso/80 disabled:opacity-40"
                       >
 
                         {deletingId ===
@@ -881,17 +872,17 @@ function Categories() {
 
       {showForm && (
 
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/40 p-4 backdrop-blur-sm">
 
-          <div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
+          <div className="w-full max-w-lg overflow-hidden rounded-3xl bg-cream shadow-2xl">
 
             {/* Modal Header */}
 
-            <div className="flex items-center justify-between border-b border-black/8 px-5 py-4 sm:px-6">
+            <div className="flex items-center justify-between border-b border-line/10 px-5 py-4 sm:px-6">
 
               <div>
 
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/35">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-espresso/35">
                   Category Management
                 </p>
 
@@ -909,7 +900,7 @@ function Categories() {
                 type="button"
                 onClick={closeForm}
                 disabled={saving}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 transition hover:bg-black/5 disabled:opacity-40"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-line/10 transition hover:bg-espresso/5 disabled:opacity-40"
               >
                 <X size={17} />
               </button>
@@ -941,7 +932,7 @@ function Categories() {
                     handleChange
                   }
                   placeholder="e.g. Birthday Gifts"
-                  className="w-full rounded-xl border border-black/10 bg-[#fffdfb] px-4 py-3 text-sm outline-none transition placeholder:text-black/25 focus:border-black/30"
+                  className="w-full rounded-xl border border-line/10 bg-cream-deep px-4 py-3 text-sm outline-none transition placeholder:text-espresso/25 focus:border-line/30"
                   disabled={saving}
                   autoFocus
                 />
@@ -966,7 +957,7 @@ function Categories() {
                   }
                   placeholder="Describe this category..."
                   rows={4}
-                  className="w-full resize-none rounded-xl border border-black/10 bg-[#fffdfb] px-4 py-3 text-sm outline-none transition placeholder:text-black/25 focus:border-black/30"
+                  className="w-full resize-none rounded-xl border border-line/10 bg-cream-deep px-4 py-3 text-sm outline-none transition placeholder:text-espresso/25 focus:border-line/30"
                   disabled={saving}
                 />
 
@@ -980,7 +971,7 @@ function Categories() {
                   type="button"
                   onClick={closeForm}
                   disabled={saving}
-                  className="flex-1 rounded-xl border border-black/10 px-4 py-3 text-sm font-medium transition hover:bg-black/5 disabled:opacity-40"
+                  className="flex-1 rounded-xl border border-line/10 px-4 py-3 bg-winter text-sm font-medium transition hover:bg-espresso/50 hover:text-cream disabled:opacity-40"
                 >
                   Cancel
                 </button>
@@ -991,7 +982,7 @@ function Categories() {
                     saving ||
                     !form.name.trim()
                   }
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-medium text-white transition hover:bg-black/80 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-espresso px-4 py-3 text-sm font-medium text-cream transition hover:bg-espresso/80 disabled:cursor-not-allowed disabled:opacity-40"
                 >
 
                   {saving && (

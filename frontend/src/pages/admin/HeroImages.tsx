@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -92,32 +91,32 @@ const HeroImages = () => {
   // LOAD HERO IMAGES
   // ==========================================
 
-  const loadHeroImages =
-    useCallback(async () => {
-      try {
-        setError("");
-
-        const data =
-          await getHeroImages();
-
-        setHeroImages(data);
-      } catch (error) {
-        console.error(
-          "Failed to load hero images:",
-          error
-        );
-
-        setError(
-          "Failed to load hero images."
-        );
-      } finally {
-        setLoading(false);
-      }
-    }, []);
-
   useEffect(() => {
-    loadHeroImages();
-  }, [loadHeroImages]);
+    let isMounted = true;
+
+    getHeroImages()
+      .then((data) => {
+        if (isMounted) {
+          setHeroImages(data);
+          setError("");
+        }
+      })
+      .catch((error) => {
+        if (isMounted) {
+          console.error("Failed to load hero images:", error);
+          setError("Failed to load hero images.");
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // ==========================================
   // FIND IMAGE BY KEY
@@ -299,7 +298,7 @@ const HeroImages = () => {
       <div className="flex min-h-100 items-center justify-center">
         <Loader2
           size={28}
-          className="animate-spin text-gray-500"
+          className="animate-spin text-muted"
         />
       </div>
     );
@@ -316,15 +315,15 @@ const HeroImages = () => {
       {/* ====================================== */}
 
       <div>
-        <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-gray-400">
+        <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted">
           Home Page
         </p>
 
-        <h1 className="mt-2 font-serif text-3xl tracking-wide text-black">
+        <h1 className="mt-2 font-serif text-3xl tracking-wide text-espresso">
           Hero Images
         </h1>
 
-        <p className="mt-2 max-w-2xl text-sm text-gray-500">
+        <p className="mt-2 max-w-2xl text-sm text-muted">
           Manage the images displayed in
           the homepage hero slider.
         </p>
@@ -368,11 +367,11 @@ const HeroImages = () => {
           return (
             <div
               key={item.key}
-              className="overflow-hidden rounded-2xl border border-black/10 bg-white"
+              className="overflow-hidden rounded-2xl border border-line/10 bg-cream"
             >
               {/* IMAGE PREVIEW */}
 
-              <div className="relative aspect-video overflow-hidden bg-[#f5f3f0]">
+              <div className="relative aspect-video overflow-hidden bg-cream-deep">
                 {currentImage ? (
                   <img
                     src={currentImage.image}
@@ -380,7 +379,7 @@ const HeroImages = () => {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full flex-col items-center justify-center text-gray-400">
+                  <div className="flex h-full flex-col items-center justify-center text-muted">
                     <ImageIcon
                       size={36}
                       strokeWidth={1.3}
@@ -395,8 +394,8 @@ const HeroImages = () => {
                 {/* UPLOADING */}
 
                 {isUploading && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                    <div className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm text-black">
+                  <div className="absolute inset-0 flex items-center justify-center bg-espresso/40">
+                    <div className="flex items-center gap-2 rounded-full bg-cream px-4 py-2 text-sm text-espresso">
                       <Loader2
                         size={16}
                         className="animate-spin"
@@ -413,11 +412,11 @@ const HeroImages = () => {
               <div className="p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h2 className="font-serif text-xl text-black">
+                    <h2 className="font-serif text-xl text-espresso">
                       {item.title}
                     </h2>
 
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm text-muted">
                       {item.description}
                     </p>
                   </div>
@@ -459,7 +458,7 @@ const HeroImages = () => {
                         item.key
                       )
                     }
-                    className="inline-flex items-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-xl bg-espresso px-4 py-2.5 text-sm text-cream transition hover:bg-cream-deep disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isUploading ? (
                       <Loader2
@@ -489,7 +488,7 @@ const HeroImages = () => {
                           item.key
                         )
                       }
-                      className="inline-flex items-center gap-2 rounded-xl border border-black/10 px-4 py-2.5 text-sm text-gray-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-xl border border-line/10 px-4 py-2.5 text-sm text-muted transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isDeleting ? (
                         <Loader2
@@ -509,7 +508,7 @@ const HeroImages = () => {
 
                 {/* FILE INFO */}
 
-                <div className="mt-4 flex items-center gap-2 text-[11px] uppercase tracking-wider text-gray-400">
+                <div className="mt-4 flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted">
                   <Upload size={12} />
 
                   JPG, PNG, WEBP or GIF ·

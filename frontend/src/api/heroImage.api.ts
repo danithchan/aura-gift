@@ -15,10 +15,19 @@ export interface HeroImage {
   updatedAt: string;
 }
 
-export const getHeroImages = async (): Promise<HeroImage[]> => {
-  const response = await api.get<HeroImage[]>("/hero-images");
+let heroImagesRequest: Promise<HeroImage[]> | null = null;
 
-  return response.data;
+export const getHeroImages = (): Promise<HeroImage[]> => {
+  if (!heroImagesRequest) {
+    heroImagesRequest = api
+      .get<HeroImage[]>("/hero-images")
+      .then((response) => response.data)
+      .finally(() => {
+        heroImagesRequest = null;
+      });
+  }
+
+  return heroImagesRequest;
 };
 
 export const uploadHeroImage = async (

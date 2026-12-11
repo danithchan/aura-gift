@@ -29,5 +29,33 @@ export function getDiscountedPrice(
     return price;
   }
 
-  return price * (1 - discountPercent / 100);
+  // Round to cents per unit so the total always matches OrderItem.price (Decimal 10,2)
+  return Math.round(price * (1 - discountPercent / 100) * 100) / 100;
+}
+
+export function buildPromotionMap<
+  T extends {
+    id: number;
+    title: string;
+    discount: string | null;
+    productId: number | null;
+  }
+>(promotions: T[]): Map<number, T> {
+  const promotionMap = new Map<number, T>();
+
+  for (const promotion of promotions) {
+    if (promotion.productId === null) continue;
+
+    const current = promotionMap.get(promotion.productId);
+
+    if (
+      !current ||
+      getDiscountPercent(promotion.discount) >
+        getDiscountPercent(current.discount)
+    ) {
+      promotionMap.set(promotion.productId, promotion);
+    }
+  }
+
+  return promotionMap;
 }
