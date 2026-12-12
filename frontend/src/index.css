@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --color-cream: #F5F5F5;
+  --color-cream: #FFFFFF;
   --color-cream-deep:#f5f5f58b;
-  --color-line: #E6DAC3;
+  --color-line: #d1c7ba;
   --color-espresso: #341F1A;
   --color-muted: #7A625A;
   --color-winter: #CFE1E2;

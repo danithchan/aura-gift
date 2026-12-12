@@ -380,31 +380,27 @@ function Home() {
         </div>
       </section>
 
-      {/* =========================
-          FEATURES
-      ========================= */}
-      <section className="mx-auto max-w-7xl px-5 pb-16 sm:px-8 sm:pb-20 lg:px-10">
-        <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
-          {features.map(({ title, description, Icon }) => (
-            <article
-              key={title}
-              className="home-reveal group flex items-center gap-4 rounded-2xl border border-line bg-white p-5 transition duration-300 hover:-translate-y-1 hover:bg-winter hover:shadow-[0_12px_36px_rgba(52,31,26,0.08)] sm:flex-col sm:items-start sm:gap-5 sm:rounded-3xl sm:p-6 lg:flex-row lg:items-center"
-            >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-espresso text-cream transition duration-300 group-hover:bg-espresso group-hover:text-cream">
-                <Icon size={20} strokeWidth={1.6} />
-              </div>
-              <div>
-                <h2 className="font-serif text-xl font-medium sm:text-2xl">
-                  {title}
-                </h2>
-                <p className="mt-1 text-xs leading-5 text-muted sm:text-sm">
-                  {description}
-                </p>
-              </div>
-            </article>
-          ))}
+     <section className="mx-auto max-w-7xl px-5 pb-16 sm:px-8 sm:pb-20 lg:px-10">
+  <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
+    {features.map(({ title, description, Icon }) => (
+      <article
+        key={title}
+        className="home-reveal group flex items-center gap-4 rounded-3xl border border-line bg-white p-5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_12px_36px_rgba(52,31,26,0.08)] sm:gap-5 sm:p-7"
+      >
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-espresso text-cream sm:h-14 sm:w-14">
+          <Icon size={20} strokeWidth={1.6} />
         </div>
-      </section>
+
+        <div>
+          <h2 className="font-serif text-xl font-medium sm:text-2xl">
+            {title}
+          </h2>
+          <p className="mt-1 text-sm leading-6 text-muted">{description}</p>
+        </div>
+      </article>
+    ))}
+  </div>
+</section>
 
       {/* =========================
           PROMOTIONS

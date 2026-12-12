@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
-  ArrowRight,
   Check,
+  Minus,
+  Plus,
+  Share2,
   ShoppingBag,
-  Sparkles,
 } from "lucide-react";
 
 import { getProductById } from "../api/product.api";
@@ -14,17 +15,23 @@ import { addToCart } from "../api/cart.api";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useToast } from "../context/ToastContext";
-import Navbar from "../components/Navbar";
 import { usePromotions } from "../context/PromotionContext";
+import Navbar from "../components/Navbar";
 import { getDiscountPercent, getDiscountedPrice } from "../utils/promotion";
+
 function ProductDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { refreshCart } = useCart();
-const { showToast } = useToast();
+  const { showToast } = useToast();
+  const { getDiscountFor } = usePromotions();
+
   const [product, setProduct] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const [quantity, setQuantity] = useState(1);
 
   // =========================
   // LOAD PRODUCT
@@ -36,13 +43,11 @@ const { showToast } = useToast();
       try {
         if (!id) return;
 
-        const data = await getProductById(
-          Number(id),
-          controller.signal
-        );
+        const data = await getProductById(Number(id), controller.signal);
 
         if (controller.signal.aborted) return;
         setProduct(data);
+        setQuantity(1);
       } catch (error) {
         if (!controller.signal.aborted) {
           console.error("Failed to load product:", error);
@@ -60,55 +65,83 @@ const { showToast } = useToast();
   }, [id]);
 
   // =========================
-  // ADD TO CART
+  // ACTIONS
   // =========================
   const handleAddToCart = async () => {
-  if (!user) {
-    showToast("Please login first.", "error");
-    return;
-  }
+    if (!user) {
+      showToast("Please login first.", "error");
+      navigate("/login");
+      return;
+    }
+    if (!product) return;
 
-  if (!product) return;
+    try {
+      setAdding(true);
+      await addToCart(product.id, quantity);
+      await refreshCart();
+      showToast(`${product.name} added to cart.`);
+    } catch (error: any) {
+      showToast(
+        error?.response?.data?.message || "Failed to add product to cart.",
+        "error"
+      );
+    } finally {
+      setAdding(false);
+    }
+  };
 
-  try {
-    setAdding(true);
-    await addToCart(product.id, 1);
-    await refreshCart();
-    showToast(`${product.name} added to cart.`);
-  } catch (error: any) {
-    showToast(
-      error?.response?.data?.message || "Failed to add product to cart.",
-      "error"
-    );
-  } finally {
-    setAdding(false);
-  }
-};
-  const { getDiscountFor } = usePromotions();
+  const handleBuyNow = async () => {
+    if (!user) {
+      showToast("Please login first.", "error");
+      navigate("/login");
+      return;
+    }
+    if (!product) return;
+
+    try {
+      setBuying(true);
+      await addToCart(product.id, quantity);
+      await refreshCart();
+      navigate("/checkout");
+    } catch (error: any) {
+      showToast(
+        error?.response?.data?.message || "Failed to continue.",
+        "error"
+      );
+    } finally {
+      setBuying(false);
+    }
+  };
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: product?.name, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        showToast("Link copied.");
+      }
+    } catch {
+      /* user cancelled */
+    }
+  };
+
   // =========================
   // LOADING
   // =========================
   if (loading) {
     return (
-      <div className="min-h-screen bg-cream text-black">
+      <div className="min-h-screen bg-cream text-espresso">
         <Navbar />
 
         <div className="flex min-h-[70vh] items-center justify-center px-6">
           <div className="text-center">
-            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-black">
-              <ShoppingBag
-                size={22}
-                className="text-white"
-              />
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-espresso">
+              <ShoppingBag size={22} className="text-cream" />
             </div>
 
-            <p className="font-serif text-2xl italic">
-              Loading gift...
-            </p>
-
-            <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-black/40">
-              Please wait
-            </p>
+            <p className="font-serif text-2xl italic">Loading gift...</p>
           </div>
         </div>
       </div>
@@ -120,42 +153,33 @@ const { showToast } = useToast();
   // =========================
   if (!product) {
     return (
-      <div className="min-h-screen bg-cream text-black">
+      <div className="min-h-screen bg-cream text-espresso">
         <Navbar />
 
         <main className="flex min-h-[70vh] items-center justify-center px-6">
           <div className="text-center">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#f3f1ee]">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-line/50">
               <ShoppingBag
                 size={28}
                 strokeWidth={1.5}
-                className="text-black/30"
+                className="text-muted"
               />
             </div>
 
-            <p className="mt-7 text-[10px] font-semibold uppercase tracking-[0.25em] text-black/40">
-              Sorry
-            </p>
-
-            <h1 className="mt-3 font-serif text-4xl tracking-[-0.03em]">
-              Product
-              <span className="italic"> not found</span>
+            <h1 className="mt-6 font-serif text-4xl">
+              Product <span className="italic">not found</span>
             </h1>
 
-            <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-black/50">
-              The gift you are looking for may have been
-              removed or is no longer available.
+            <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-muted">
+              The gift you are looking for may have been removed or is no
+              longer available.
             </p>
 
             <Link
               to="/"
-              className="group mt-8 inline-flex items-center gap-4 bg-black px-7 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-white transition-all duration-300 hover:bg-black/80"
+              className="mt-8 inline-flex items-center gap-3 rounded-full bg-espresso px-7 py-3.5 text-sm font-semibold text-cream transition hover:opacity-85"
             >
-              <ArrowLeft
-                size={15}
-                className="transition-transform duration-300 group-hover:-translate-x-1"
-              />
-
+              <ArrowLeft size={15} />
               Back to Home
             </Link>
           </div>
@@ -164,267 +188,160 @@ const { showToast } = useToast();
     );
   }
 
+  // =========================
+  // PRICE
+  // =========================
   const isInStock = product.stock > 0;
   const activeDiscount = getDiscountFor(product.id);
   const originalPrice = Number(product.price);
   const percent = getDiscountPercent(activeDiscount);
   const finalPrice = getDiscountedPrice(originalPrice, activeDiscount);
   const hasDiscount = percent > 0 && finalPrice < originalPrice;
+
   return (
-    <div className="min-h-screen bg-cream text-black">
-      {/* =========================
-          NAVBAR
-      ========================= */}
+    <div className="min-h-screen bg-cream text-espresso">
       <Navbar />
 
-      {/* =========================
-          PRODUCT DETAILS
-      ========================= */}
-      <main className="mx-auto max-w-7xl px-6 py-12 sm:px-8 lg:px-10 bg-cream">
-        {/* Back */}
-        <Link
-          to="/"
-          className="group inline-flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-black/40 transition-colors hover:text-black"
-        >
-          <ArrowLeft
-            size={14}
-            className="transition-transform duration-300 group-hover:-translate-x-1"
-          />
-
-          Back to Products
-        </Link>
-
-        <div className="mt-10 grid gap-12 lg:grid-cols-2 lg:gap-20">
-          {/* =========================
-              LEFT - IMAGE
-          ========================= */}
-          <div>
-            <div className="relative overflow-hidden bg-cream">
-              {/* Decorative circles */}
-              <div className="pointer-events-none absolute -right-20 -top-20 z-10 h-64 w-64 rounded-full border border-black/10" />
-
-              <div className="pointer-events-none absolute -bottom-28 -left-24 z-10 h-72 w-72 rounded-full border border-black/10" />
-
-              {/* Image */}
-              <div className="flex aspect-square w-full items-center justify-center p-8 sm:p-12">
-                {product.image ? (
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="relative z-20 h-full w-full object-contain transition-transform duration-700 hover:scale-105"
-                  />
-                ) : (
-                  <div className="relative z-20 flex h-full w-full items-center justify-center">
-                    <ShoppingBag
-                      size={80}
-                      strokeWidth={1}
-                      className="text-black/20"
-                    />
-                  </div>
-                )}
+      <main className="mx-auto max-w-6xl pb-32 lg:px-10 lg:py-10">
+        <div className="grid lg:grid-cols-2 lg:gap-14">
+          {/* IMAGE */}
+          <div className="relative aspect-square w-full overflow-hidden bg-line lg:rounded-3xl">
+            {product.image ? (
+              <img
+                src={product.image}
+                alt={product.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center">
+                <ShoppingBag
+                  size={64}
+                  strokeWidth={1}
+                  className="text-muted"
+                />
               </div>
+            )}
 
-              {/* Image label */}
-              <div className="absolute bottom-5 left-5 right-5 z-30">
-                <div className="flex items-center justify-between bg-white/90 px-5 py-4 backdrop-blur-md">
-                  <div>
-                    <p className="text-[9px] uppercase tracking-[0.2em] text-black/40">
-                      Chiro
-                    </p>
+            <Link
+              to="/"
+              aria-label="Back"
+              className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-cream/90 text-espresso shadow-sm backdrop-blur transition hover:bg-winter"
+            >
+              <ArrowLeft size={18} />
+            </Link>
 
-                    <p className="mt-1 font-serif text-lg italic">
-                      Specially chosen
-                    </p>
-                  </div>
-
-                  <Sparkles
-                    size={16}
-                    className="text-black/30"
-                  />
-                </div>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={handleShare}
+              aria-label="Share"
+              className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-cream/90 text-espresso shadow-sm backdrop-blur transition hover:bg-winter"
+            >
+              <Share2 size={17} />
+            </button>
           </div>
 
-          {/* =========================
-              RIGHT - PRODUCT INFO
-          ========================= */}
-          <div className="flex flex-col justify-center">
-            {/* Eyebrow */}
-            <div className="flex items-center gap-3">
-              <span className="h-px w-8 bg-black" />
-
-              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-black/50">
-                Chiro Collection
-              </p>
-            </div>
-
-            {/* Product Name */}
-            <h1 className="mt-6 font-serif text-5xl leading-[0.95] tracking-[-0.04em] sm:text-6xl">
+          {/* INFO */}
+          <div className="px-5 pt-6 sm:px-8 lg:px-0 lg:pt-4">
+            <h1 className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">
               {product.name}
             </h1>
 
-            {/* Price */}
-                        <div className="mt-7 flex flex-wrap items-baseline gap-x-4 gap-y-2">
-              <p className="font-serif text-3xl">${finalPrice.toFixed(2)}</p>
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="font-serif text-2xl font-semibold">
+                ${finalPrice.toFixed(2)}
+              </p>
 
               {hasDiscount && (
                 <>
-                  <p className="text-lg text-muted line-through">
+                  <p className="text-base text-muted line-through">
                     ${originalPrice.toFixed(2)}
                   </p>
-
-                  <span className="rounded-full bg-espresso px-3 py-1 text-xs font-semibold text-cream">
+                  <span className="rounded-full bg-red-800 px-3 py-1 text-xs font-semibold text-white">
                     −{percent}%
                   </span>
                 </>
               )}
             </div>
 
+            {/* Stock */}
+            <div className="mt-4 flex items-center gap-2 text-sm">
+              {isInStock ? (
+                <>
+                  <Check size={15} className="text-espresso" />
+                  <span>{product.stock} available</span>
+                </>
+              ) : (
+                <span className="font-medium text-red-500">Out of stock</span>
+              )}
+            </div>
+
             {/* Description */}
-            <div className="mt-7 max-w-xl border-t border-black/10 pt-7">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-black/35">
+            <div className="mt-6 rounded-2xl border border-line bg-white/60 p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
                 About this gift
               </p>
-
-              <p className="mt-4 text-sm leading-7 text-black/55">
+              <p className="mt-3 text-sm leading-7 text-espresso/75">
                 {product.description ||
                   "A special gift thoughtfully selected by Chiro."}
               </p>
             </div>
-
-            {/* Stock */}
-            <div className="mt-7 flex items-center gap-3">
-              <div
-                className={`flex h-8 w-8 items-center justify-center rounded-full ${
-                  isInStock
-                    ? "bg-[#93ddde9c] text-espresso"
-                    : "bg-red-50"
-                }`}
-              >
-                {isInStock ? (
-                  <Check
-                    size={14}
-                    className="text-espresso"
-                  />
-                ) : (
-                  <span className="h-2 w-2 rounded-full bg-red-400" />
-                )}
-              </div>
-
-              <div>
-                <p
-                  className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${
-                    isInStock
-                      ? "text-black"
-                      : "text-red-500"
-                  }`}
-                >
-                  {isInStock
-                    ? "Available"
-                    : "Out of stock"}
-                </p>
-
-                {isInStock && (
-                  <p className="mt-1 text-xs text-black/40">
-                    {product.stock} available
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Buttons */}
-            <div className="mt-9 space-y-3">
-              {/* Add To Cart */}
-              <button
-                type="button"
-                onClick={handleAddToCart}
-                disabled={!isInStock || adding}
-                className="group flex w-full items-center rounded-2xl justify-between bg-espresso px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-cream transition-all duration-300 hover:bg-winter hover:text-espresso disabled:cursor-not-allowed disabled:bg-black/20"
-              >
-                <span>
-                  {adding
-                    ? "Adding..."
-                    : !isInStock
-                      ? "Out of Stock"
-                      : "Add to Cart"}
-                </span>
-
-                <ArrowRight
-                  size={15}
-                  className="transition-transform duration-300 group-hover:translate-x-1"
-                />
-              </button>
-
-              {/* View Cart */}
-              <Link
-                to="/cart"
-                className="group flex w-full items-center rounded-2xl justify-between border border-black/15 bg-white px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-black transition-all duration-300 hover:border-black hover:bg-espresso hover:text-cream"
-              >
-                <span>View Shopping Bag</span>
-
-                <ShoppingBag
-                  size={15}
-                  className="transition-transform duration-300 group-hover:scale-110"
-                />
-              </Link>
-            </div>
-
-            {/* Small details */}
-            <div className="mt-9 grid grid-cols-2 border-y border-black/10 py-5">
-              <div className="border-r border-black/10 pr-5">
-                <p className="text-[9px] uppercase tracking-[0.18em] text-black/35">
-                  Packaging
-                </p>
-
-                <p className="mt-2 font-serif text-base">
-                  Beautifully wrapped
-                </p>
-              </div>
-
-              <div className="pl-5">
-                <p className="text-[9px] uppercase tracking-[0.18em] text-black/35">
-                  Perfect for
-                </p>
-
-                <p className="mt-2 font-serif text-base">
-                  Someone special
-                </p>
-              </div>
-            </div>
-
-            {/* Bottom note */}
-            <div className="mt-6 flex items-center gap-3 text-[9px] uppercase tracking-[0.18em] text-black/35">
-              <Sparkles size={13} />
-
-              <span>
-                Thoughtfully chosen · Beautifully wrapped
-              </span>
-            </div>
           </div>
         </div>
       </main>
-      {/* =========================
-          FOOTER
-      ========================= */}
-      <footer className="bg-espresso px-6 py-10 sm:px-8 lg:px-10">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 border-t border-black/10 pt-8 sm:flex-row sm:items-center">
-          <div>
-            <h3 className="font-serif text-2xl text-cream">
-              chiro
-            </h3>
 
-            <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-cream/70">
-              Thoughtful gifts · Beautiful moments
-            </p>
+      {/* STICKY BAR */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-cream/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-8 lg:px-10">
+          {/* Quantity */}
+          <div className="flex h-12 items-center rounded-full border border-line bg-white">
+            <button
+              type="button"
+              aria-label="Decrease quantity"
+              disabled={quantity <= 1}
+              onClick={() => setQuantity((q) => q - 1)}
+              className="flex h-12 w-10 items-center justify-center text-espresso disabled:opacity-30"
+            >
+              <Minus size={16} />
+            </button>
+
+            <span className="w-6 text-center text-sm font-semibold">
+              {quantity}
+            </span>
+
+            <button
+              type="button"
+              aria-label="Increase quantity"
+              disabled={quantity >= product.stock}
+              onClick={() => setQuantity((q) => q + 1)}
+              className="flex h-12 w-10 items-center justify-center text-espresso disabled:opacity-30"
+            >
+              <Plus size={16} />
+            </button>
           </div>
 
-          <p className="text-[10px] uppercase tracking-[0.15em] text-cream/70">
-            © {new Date().getFullYear()} chiro. All rights
-            reserved.
-          </p>
+          {/* Add to cart + Buy now */}
+          <div className="flex h-12 flex-1 overflow-hidden rounded-full border border-espresso">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={!isInStock || adding || buying}
+              className="flex flex-1 items-center justify-center gap-2 bg-cream text-sm font-semibold text-espresso transition hover:bg-winter disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ShoppingBag size={16} />
+              {adding ? "Adding..." : "Add to Cart"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              disabled={!isInStock || adding || buying}
+              className="flex flex-1 items-center justify-center bg-espresso text-sm font-semibold text-cream transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {buying ? "Please wait..." : "Buy Now"}
+            </button>
+          </div>
         </div>
-      </footer>
+      </div>
     </div>
   );
 }
