@@ -289,59 +289,59 @@ function ProductDetails() {
         </div>
       </main>
 
-      {/* STICKY BAR */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-cream/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-8 lg:px-10">
-          {/* Quantity */}
-          <div className="flex h-12 items-center rounded-full border border-line bg-white">
-            <button
-              type="button"
-              aria-label="Decrease quantity"
-              disabled={quantity <= 1}
-              onClick={() => setQuantity((q) => q - 1)}
-              className="flex h-12 w-10 items-center justify-center text-espresso disabled:opacity-30"
-            >
-              <Minus size={16} />
-            </button>
+     {/* STICKY BAR */}
+<div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-cream/95 backdrop-blur">
+  <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-8 lg:px-10">
+    {/* Quantity */}
+    <div className="flex h-12 shrink-0 items-center rounded-full border border-line bg-white">
+      <button
+        type="button"
+        aria-label="Decrease quantity"
+        disabled={quantity <= 1}
+        onClick={() => setQuantity((q) => q - 1)}
+        className="flex h-12 w-8 items-center justify-center text-espresso disabled:opacity-30 sm:w-10"
+      >
+        <Minus size={15} />
+      </button>
 
-            <span className="w-6 text-center text-sm font-semibold">
-              {quantity}
-            </span>
+      <span className="w-5 text-center text-sm font-semibold sm:w-6">
+        {quantity}
+      </span>
 
-            <button
-              type="button"
-              aria-label="Increase quantity"
-              disabled={quantity >= product.stock}
-              onClick={() => setQuantity((q) => q + 1)}
-              className="flex h-12 w-10 items-center justify-center text-espresso disabled:opacity-30"
-            >
-              <Plus size={16} />
-            </button>
-          </div>
+      <button
+        type="button"
+        aria-label="Increase quantity"
+        disabled={quantity >= product.stock}
+        onClick={() => setQuantity((q) => q + 1)}
+        className="flex h-12 w-8 items-center justify-center text-espresso disabled:opacity-30 sm:w-10"
+      >
+        <Plus size={15} />
+      </button>
+    </div>
 
-          {/* Add to cart + Buy now */}
-          <div className="flex h-12 flex-1 overflow-hidden rounded-full border border-espresso">
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={!isInStock || adding || buying}
-              className="flex flex-1 items-center justify-center gap-2 bg-cream text-sm font-semibold text-espresso transition hover:bg-winter disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ShoppingBag size={16} />
-              {adding ? "Adding..." : "Add to Cart"}
-            </button>
+    {/* Add to cart + Buy now */}
+    <div className="flex min-w-0 flex-1 gap-2">
+      <button
+        type="button"
+        onClick={handleAddToCart}
+        disabled={!isInStock || adding || buying}
+        className="flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-espresso px-2 text-[13px] font-medium text-espresso transition hover:bg-espresso hover:text-cream disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:text-sm"
+      >
+        <ShoppingBag size={15} strokeWidth={1.8} className="hidden min-[400px]:block" />
+        {adding ? "Adding..." : "Add to Cart"}
+      </button>
 
-            <button
-              type="button"
-              onClick={handleBuyNow}
-              disabled={!isInStock || adding || buying}
-              className="flex flex-1 items-center justify-center bg-espresso text-sm font-semibold text-cream transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {buying ? "Please wait..." : "Buy Now"}
-            </button>
-          </div>
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={handleBuyNow}
+        disabled={!isInStock || adding || buying}
+        className="flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-espresso px-2 text-[13px] font-medium text-cream transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:text-sm"
+      >
+        {buying ? "Wait..." : "Buy Now"}
+      </button>
+    </div>
+  </div>
+</div>
     </div>
   );
 }
