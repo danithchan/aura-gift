@@ -145,7 +145,11 @@ function Navbar() {
 
   const handlePopular = (label: string) => {
     const normalize = (value: string) =>
-      value.toLowerCase().replace(/gifts?|collection/g, "").replace(/\s+/g, "").trim();
+      value
+        .toLowerCase()
+        .replace(/gifts?|collection/g, "")
+        .replace(/\s+/g, "")
+        .trim();
 
     const normalizedLabel = normalize(label);
     const matchingCategory = categories.find((category) => {
@@ -188,8 +192,10 @@ function Navbar() {
     setIsSearchOpen(false);
   };
 
-  const navLinkClass =
-    "text-sm font-medium text-espresso transition-opacity duration-300 hover:opacity-60";
+  const pillClass = (active: boolean) =>
+    `rounded-full px-5 py-2.5 text-sm font-medium transition-colors duration-300 ${
+      active ? "bg-espresso text-cream" : "text-espresso hover:bg-cream-deep"
+    }`;
 
   const iconButtonClass =
     "relative flex h-10 w-10 items-center justify-center rounded-full text-espresso transition-colors duration-300 hover:bg-cream-deep";
@@ -201,7 +207,7 @@ function Navbar() {
     "flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-espresso transition hover:bg-cream-deep";
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-line bg-cream">
+    <nav className="sticky top-0 z-50 border-b border-line bg-white">
       {/* Click-away layer for dropdowns */}
       {(isShopOpen || isProfileOpen) && (
         <div
@@ -218,184 +224,10 @@ function Navbar() {
           MAIN BAR
       ================================================= */}
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
-        <div className="flex h-20 items-center justify-between">
-          {/* LOGO */}
-          <button
-            type="button"
-            onClick={goHome}
-            aria-label="Go to home"
-            className="font-serif text-4xl font-medium leading-none text-espresso transition-opacity hover:opacity-70 sm:text-5xl"
-          >
-            Chiro.
-          </button>
-
-          {/* DESKTOP MENU */}
-          <div className="hidden items-center gap-10 md:flex">
-            <button type="button" onClick={goHome} className={navLinkClass}>
-              Home
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleShop}
-              aria-expanded={isShopOpen}
-              className={`${navLinkClass} flex items-center gap-1.5 ${
-                isShopOpen ? "font-semibold" : ""
-              }`}
-            >
-              Shop
-              <ChevronDown
-                size={14}
-                strokeWidth={1.8}
-                className={`transition-transform duration-300 ${
-                  isShopOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                closeAll();
-                navigate("/promotions");
-              }}
-              className={navLinkClass}
-            >
-              Promotion
-            </button>
-
-            <button
-              type="button"
-              onClick={() => goToSection("contact")}
-              className={navLinkClass}
-            >
-              Contact
-            </button>
-          </div>
-
-          {/* ACTIONS */}
-          <div className="flex items-center gap-1">
-            {/* SEARCH */}
-            <button
-              type="button"
-              onClick={toggleSearch}
-              aria-label="Search products"
-              aria-expanded={isSearchOpen}
-              className={iconButtonClass}
-            >
-              {isSearchOpen ? (
-                <X size={20} strokeWidth={1.6} />
-              ) : (
-                <Search size={20} strokeWidth={1.6} />
-              )}
-            </button>
-
-            {/* ACCOUNT (desktop) */}
-            <div className="relative hidden md:block">
-              <button
-                type="button"
-                onClick={toggleProfile}
-                aria-label="Account"
-                aria-expanded={isProfileOpen}
-                className={iconButtonClass}
-              >
-                <User size={20} strokeWidth={1.6} />
-              </button>
-
-              {isProfileOpen && (
-                <div className="absolute right-0 top-full z-50 mt-3 w-60 rounded-2xl border border-line bg-cream p-2 shadow-[0_12px_40px_rgba(52,31,26,0.12)]">
-                  {user ? (
-                    <>
-                      <p className="truncate px-4 pb-2 pt-3 text-xs uppercase tracking-[0.18em] text-muted">
-                        {user.name}
-                      </p>
-
-                      <Link
-                        to="/profile"
-                        onClick={closeAll}
-                        className={menuItemClass}
-                      >
-                        <User size={17} strokeWidth={1.6} />
-                        My Profile
-                      </Link>
-
-                      <Link
-                        to="/my-orders"
-                        onClick={closeAll}
-                        className={menuItemClass}
-                      >
-                        <Package size={17} strokeWidth={1.6} />
-                        My Orders
-                      </Link>
-
-                      <div className="my-1 border-t border-line" />
-
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className={menuItemClass}
-                      >
-                        <LogOut size={17} strokeWidth={1.6} />
-                        Logout
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <Link
-                        to="/login"
-                        onClick={closeAll}
-                        className={menuItemClass}
-                      >
-                        <User size={17} strokeWidth={1.6} />
-                        Login
-                      </Link>
-
-                      <Link
-                        to="/register"
-                        onClick={closeAll}
-                        className="mt-1 flex w-full items-center justify-center rounded-full bg-espresso px-4 py-3 text-sm font-medium text-cream transition hover:opacity-85"
-                      >
-                        Create account
-                      </Link>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* FAVORITES */}
-            <Link
-              to="/favorites"
-              aria-label={`Favorites${
-                favoriteCount > 0 ? `, ${favoriteCount} items` : ""
-              }`}
-              className={`${iconButtonClass} hidden md:flex`}
-            >
-              <Heart
-                size={20}
-                strokeWidth={1.6}
-                fill={
-                  location.pathname === "/favorites"
-                    ? "currentColor"
-                    : "none"
-                }
-              />
-
-              {favoriteCount > 0 && (
-                <span className={badgeClass}>{favoriteCount}</span>
-              )}
-            </Link>
-
-            {/* CART */}
-            <Link to="/cart" aria-label="Shopping cart" className={iconButtonClass}>
-              <ShoppingBag size={20} strokeWidth={1.6} />
-
-              {cartCount > 0 && (
-                <span className={badgeClass}>{cartCount}</span>
-              )}
-            </Link>
-
-            {/* MOBILE MENU BUTTON */}
+        <div className="grid h-20 grid-cols-[1fr_auto_1fr] items-center">
+          {/* LEFT */}
+          <div className="flex items-center gap-1 md:justify-end md:gap-2">
+            {/* Mobile: menu + search */}
             <button
               type="button"
               aria-label="Toggle menu"
@@ -407,16 +239,208 @@ function Navbar() {
               className={`${iconButtonClass} md:hidden`}
             >
               {isMobileOpen ? (
-                <X size={24} strokeWidth={1.6} />
+                <X size={22} strokeWidth={1.6} />
               ) : (
-                <Menu size={24} strokeWidth={1.6} />
+                <Menu size={22} strokeWidth={1.6} />
               )}
             </button>
-          </div>
-        </div>
 
-        {/* TAGLINE */}
-        <div className="hidden border-t border-line py-3 text-center text-sm tracking-[0.08em] text-cream/70 md:block">          Thoughtful Gifts. Beautiful Moments.
+            <button
+              type="button"
+              onClick={toggleSearch}
+              aria-label="Search products"
+              className={`${iconButtonClass} md:hidden`}
+            >
+              {isSearchOpen ? (
+                <X size={20} strokeWidth={1.6} />
+              ) : (
+                <Search size={20} strokeWidth={1.6} />
+              )}
+            </button>
+
+            {/* Desktop: Home + Shop */}
+            <div className="hidden items-center gap-1 md:flex">
+              <button
+                type="button"
+                onClick={goHome}
+                className={pillClass(isHome)}
+              >
+                Home
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleShop}
+                aria-expanded={isShopOpen}
+                className={`${pillClass(false)} flex items-center gap-1.5`}
+              >
+                Shop
+                <ChevronDown
+                  size={14}
+                  strokeWidth={1.8}
+                  className={`transition-transform duration-300 ${
+                    isShopOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* CENTER: LOGO */}
+          <button
+            type="button"
+            onClick={goHome}
+            aria-label="Go to home"
+            className="mx-4 font-serif text-4xl font-medium leading-none text-espresso transition-opacity hover:opacity-70 sm:text-5xl md:mx-8"
+          >
+            Chiro
+          </button>
+
+          {/* RIGHT */}
+          <div className="flex items-center justify-end md:justify-between">
+            {/* Desktop links */}
+            <div className="hidden items-center gap-1 md:flex">
+              <button
+                type="button"
+                onClick={() => {
+                  closeAll();
+                  navigate("/promotions");
+                }}
+                className={pillClass(location.pathname === "/promotions")}
+              >
+                Promotion
+              </button>
+
+              <button
+                type="button"
+                onClick={() => goToSection("contact")}
+                className={pillClass(false)}
+              >
+                Contact
+              </button>
+            </div>
+
+            {/* Icons */}
+            <div className="flex items-center gap-1">
+              {/* Desktop search */}
+              <button
+                type="button"
+                onClick={toggleSearch}
+                aria-label="Search products"
+                aria-expanded={isSearchOpen}
+                className={`${iconButtonClass} hidden md:flex`}
+              >
+                {isSearchOpen ? (
+                  <X size={20} strokeWidth={1.6} />
+                ) : (
+                  <Search size={20} strokeWidth={1.6} />
+                )}
+              </button>
+
+              {/* Favorites (desktop) */}
+              <Link
+                to="/favorites"
+                aria-label={`Favorites${
+                  favoriteCount > 0 ? `, ${favoriteCount} items` : ""
+                }`}
+                className={`${iconButtonClass} hidden md:flex`}
+              >
+                <Heart
+                  size={20}
+                  strokeWidth={1.6}
+                  fill={
+                    location.pathname === "/favorites" ? "currentColor" : "none"
+                  }
+                />
+                {favoriteCount > 0 && (
+                  <span className={badgeClass}>{favoriteCount}</span>
+                )}
+              </Link>
+
+              {/* Mobile account icon */}
+              <Link
+                to={user ? "/profile" : "/login"}
+                aria-label="Account"
+                className={`${iconButtonClass} md:hidden`}
+              >
+                <User size={20} strokeWidth={1.6} />
+              </Link>
+
+              {/* Cart */}
+              <Link
+                to="/cart"
+                aria-label="Shopping cart"
+                className={iconButtonClass}
+              >
+                <ShoppingBag size={20} strokeWidth={1.6} />
+                {cartCount > 0 && (
+                  <span className={badgeClass}>{cartCount}</span>
+                )}
+              </Link>
+
+              {/* Desktop: Login pill OR account dropdown */}
+              <div className="relative ml-2 hidden md:block">
+                {user ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={toggleProfile}
+                      aria-label="Account"
+                      aria-expanded={isProfileOpen}
+                      className={iconButtonClass}
+                    >
+                      <User size={20} strokeWidth={1.6} />
+                    </button>
+
+                    {isProfileOpen && (
+                      <div className="absolute right-0 top-full z-50 mt-3 w-60 rounded-2xl border border-line bg-white p-2 shadow-[0_12px_40px_rgba(52,31,26,0.12)]">
+                        <p className="truncate px-4 pb-2 pt-3 text-xs uppercase tracking-[0.18em] text-muted">
+                          {user.name}
+                        </p>
+
+                        <Link
+                          to="/profile"
+                          onClick={closeAll}
+                          className={menuItemClass}
+                        >
+                          <User size={17} strokeWidth={1.6} />
+                          My Profile
+                        </Link>
+
+                        <Link
+                          to="/my-orders"
+                          onClick={closeAll}
+                          className={menuItemClass}
+                        >
+                          <Package size={17} strokeWidth={1.6} />
+                          My Orders
+                        </Link>
+
+                        <div className="my-1 border-t border-line" />
+
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          className={menuItemClass}
+                        >
+                          <LogOut size={17} strokeWidth={1.6} />
+                          Logout
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <Link
+                    to="/login"
+                    onClick={closeAll}
+                    className="rounded-full bg-espresso px-6 py-2.5 text-sm font-medium text-cream transition hover:opacity-85"
+                  >
+                    Login
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -424,7 +448,7 @@ function Navbar() {
           SHOP DROPDOWN (desktop)
       ================================================= */}
       {isShopOpen && (
-        <div className="absolute inset-x-0 top-full z-60 hidden border-y border-line bg-[#fffff1] shadow-[0_18px_40px_rgba(52,31,26,0.12)] md:block">
+        <div className="absolute inset-x-0 top-full z-60 hidden border-y border-line bg-cream shadow-[0_18px_40px_rgba(52,31,26,0.12)] md:block">
           <div className="mx-auto grid max-w-7xl gap-10 px-8 py-9 lg:grid-cols-[1.6fr_1fr] lg:px-10">
             {/* Categories */}
             <div>
@@ -461,9 +485,11 @@ function Navbar() {
                 Free delivery
               </p>
 
-             <p className="mt-6 italic font-serif text-3xl text-cream text-[40px] ">
-  On orders over <span className="font-sans font-extralight">50$</span>
-</p>
+              <p className="mt-6 font-serif text-[40px] italic text-cream">
+                On orders over{" "}
+                <span className="font-sans font-extralight">50$</span>
+              </p>
+
               <button
                 type="button"
                 onClick={() => goToCategory(null)}
@@ -538,7 +564,7 @@ function Navbar() {
           MOBILE MENU
       ================================================= */}
       {isMobileOpen && (
-        <div className="max-h-[calc(100vh-5rem)] overflow-y-auto border-t border-line bg-cream px-5 py-5 md:hidden">
+        <div className="max-h-[calc(100vh-5rem)] overflow-y-auto border-t border-line bg-white px-5 py-5 md:hidden">
           <div className="flex flex-col gap-1">
             <button type="button" onClick={goHome} className={menuItemClass}>
               Home
@@ -629,12 +655,13 @@ function Navbar() {
                   {user.name}
                 </p>
 
-                <Link to="/profile" onClick={closeAll} className={menuItemClass}>
-                  <User size={17} strokeWidth={1.6} />
-                  My Profile
-                </Link>
+               
 
-                <Link to="/my-orders" onClick={closeAll} className={menuItemClass}>
+                <Link
+                  to="/my-orders"
+                  onClick={closeAll}
+                  className={menuItemClass}
+                >
                   <Package size={17} strokeWidth={1.6} />
                   My Orders
                 </Link>
