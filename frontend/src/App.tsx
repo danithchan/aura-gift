@@ -26,9 +26,10 @@ const HeroImages = lazy(() => import("./pages/admin/HeroImages"));
 const Favorites = lazy(() => import("./pages/Favorites"));
 const AdminLogin = lazy(() => import("./pages/AdminLogin"));
 const PromotionsPage = lazy(() => import("./pages/Promotions"));
-
+const AdminPoster = lazy(() => import("./pages/admin/Poster"));
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminProtectedRoute from "./components/AdminProtectedRoute";
+import PromoPopup from "./components/PromoPopup";
 
 function App() {
   return (
@@ -134,7 +135,7 @@ function App() {
   path="hero"
   element={<HeroImages />}
 />
-
+<Route path="poster" element={<AdminPoster />} />
                 <Route
                   path="orders"
                   element={<AdminOrders />}
@@ -163,6 +164,7 @@ function App() {
             </Route>
           </Routes>
       </Suspense>
+       <PromoPopup />
     </BrowserRouter>
   );
 }

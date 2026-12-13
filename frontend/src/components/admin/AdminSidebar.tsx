@@ -11,6 +11,7 @@ import {
   LogOut,
   X,
   Image,
+  Megaphone,
 } from "lucide-react";
 
 
@@ -65,6 +66,11 @@ const AdminSidebar = ({
   path: "/admin/hero",
   icon: Image,
 },
+    {
+      label: "Poster",
+      path: "/admin/poster",
+      icon: Megaphone,
+    },
   ];
 
   // ==========================================

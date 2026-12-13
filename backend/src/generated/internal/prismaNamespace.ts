@@ -408,7 +408,8 @@ export const ModelName = {
   StoreSettings: 'StoreSettings',
   HeroSlide: 'HeroSlide',
   HeroImage: 'HeroImage',
-  Favorite: 'Favorite'
+  Favorite: 'Favorite',
+  Poster: 'Poster'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -424,7 +425,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "category" | "product" | "promotion" | "cart" | "cartItem" | "order" | "orderItem" | "storeSettings" | "heroSlide" | "heroImage" | "favorite"
+    modelProps: "user" | "category" | "product" | "promotion" | "cart" | "cartItem" | "order" | "orderItem" | "storeSettings" | "heroSlide" | "heroImage" | "favorite" | "poster"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1316,6 +1317,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    Poster: {
+      payload: Prisma.$PosterPayload<ExtArgs>
+      fields: Prisma.PosterFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PosterFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PosterFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload>
+        }
+        findFirst: {
+          args: Prisma.PosterFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PosterFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload>
+        }
+        findMany: {
+          args: Prisma.PosterFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload>[]
+        }
+        create: {
+          args: Prisma.PosterCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload>
+        }
+        createMany: {
+          args: Prisma.PosterCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PosterCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload>[]
+        }
+        delete: {
+          args: Prisma.PosterDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload>
+        }
+        update: {
+          args: Prisma.PosterUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload>
+        }
+        deleteMany: {
+          args: Prisma.PosterDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PosterUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PosterUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload>[]
+        }
+        upsert: {
+          args: Prisma.PosterUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PosterPayload>
+        }
+        aggregate: {
+          args: Prisma.PosterAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePoster>
+        }
+        groupBy: {
+          args: Prisma.PosterGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PosterGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PosterCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PosterCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1520,6 +1595,18 @@ export const FavoriteScalarFieldEnum = {
 } as const
 
 export type FavoriteScalarFieldEnum = (typeof FavoriteScalarFieldEnum)[keyof typeof FavoriteScalarFieldEnum]
+
+
+export const PosterScalarFieldEnum = {
+  id: 'id',
+  imageUrl: 'imageUrl',
+  publicId: 'publicId',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PosterScalarFieldEnum = (typeof PosterScalarFieldEnum)[keyof typeof PosterScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1847,6 +1934,7 @@ export type GlobalOmitConfig = {
   heroSlide?: Prisma.HeroSlideOmit
   heroImage?: Prisma.HeroImageOmit
   favorite?: Prisma.FavoriteOmit
+  poster?: Prisma.PosterOmit
 }
 
 /* Types for Logging */

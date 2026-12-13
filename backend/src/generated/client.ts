@@ -99,3 +99,8 @@ export type HeroImage = Prisma.HeroImageModel
  * 
  */
 export type Favorite = Prisma.FavoriteModel
+/**
+ * Model Poster
+ * 
+ */
+export type Poster = Prisma.PosterModel

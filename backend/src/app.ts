@@ -40,6 +40,7 @@ import passwordRoutes from "./routes/passwordRoutes";
 
 import heroImageRoutes from "./routes/heroImage.routes";
 import favoriteRoutes from "./routes/favorite.routes";
+import posterRoutes from "./routes/poster.routes";
 // ==========================================
 // APP
 // ==========================================
@@ -246,7 +247,7 @@ app.use(
   heroImageRoutes
 );
 app.use("/api/favorites", favoriteRoutes);
-
+app.use("/api/poster", posterRoutes);
 // ==========================================
 // HEALTH CHECK
 // ==========================================
