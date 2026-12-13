@@ -1,5 +1,5 @@
-import { useEffect,useRef, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Search } from "lucide-react";
 import { siFacebook, siInstagram, siTelegram, siTiktok } from "simple-icons";
 
 import birthdayGift from "../assets/birthday-gift.jpg";
@@ -25,34 +25,12 @@ function Home() {
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [dragX, setDragX] = useState(0);
-const [dragging, setDragging] = useState(false);
-const dragStart = useRef(0);
-const heroRef = useRef<HTMLDivElement>(null);
-
-const onDragStart = (e: React.PointerEvent) => {
-  dragStart.current = e.clientX;
-  setDragging(true);
-  e.currentTarget.setPointerCapture(e.pointerId);
-};
-
-const onDragMove = (e: React.PointerEvent) => {
-  if (!dragging) return;
-  setDragX(e.clientX - dragStart.current);
-};
-
-const onDragEnd = () => {
-  if (!dragging) return;
-  const width = heroRef.current?.offsetWidth || 1;
-  if (dragX < -width * 0.15 && currentSlide < slides.length - 1) {
-    setCurrentSlide(currentSlide + 1);
-  } else if (dragX > width * 0.15 && currentSlide > 0) {
-    setCurrentSlide(currentSlide - 1);
-  }
-  setDragX(0);
-  setDragging(false);
-};
+  const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+
+  const dragStart = useRef(0);
+  const heroRef = useRef<HTMLDivElement>(null);
 
   // ==========================================
   // LOAD DATA
@@ -155,40 +133,61 @@ const onDragEnd = () => {
   // ==========================================
   const slides = useMemo(
     () => [
-      {
-        alt: "Birthday gifts",
-        image: heroImages.birthday || birthdayGift,
-      },
-      {
-        alt: "Anniversary gifts",
-        image: heroImages.anniversary || anniversaryGift,
-      },
-      {
-        alt: "Personalized gifts",
-        image: heroImages.personalized || personalizedGift,
-      },
-      {
-        alt: "Special offer",
-        image: heroImages.promotion || promotionGift,
-      },
+      { alt: "Birthday gifts", image: heroImages.birthday || birthdayGift },
+      { alt: "Anniversary gifts", image: heroImages.anniversary || anniversaryGift },
+      { alt: "Personalized gifts", image: heroImages.personalized || personalizedGift },
+      { alt: "Special offer", image: heroImages.promotion || promotionGift },
     ],
     [heroImages]
   );
 
-  const slide = slides[currentSlide];
+  // ==========================================
+  // DRAG / SLIDE CONTROLS (must be AFTER slides)
+  // ==========================================
+  const nextSlide = () =>
+    setCurrentSlide((p) => (p + 1) % slides.length);
 
+  const previousSlide = () =>
+    setCurrentSlide((p) => (p - 1 + slides.length) % slides.length);
+
+  const onDragStart = (e: React.PointerEvent) => {
+    dragStart.current = e.clientX;
+    setDragging(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onDragMove = (e: React.PointerEvent) => {
+    if (!dragging) return;
+    setDragX(e.clientX - dragStart.current);
+  };
+
+  const onDragEnd = () => {
+    if (!dragging) return;
+    const width = heroRef.current?.offsetWidth || 1;
+    if (dragX < -width * 0.15 && currentSlide < slides.length - 1) {
+      setCurrentSlide(currentSlide + 1);
+    } else if (dragX > width * 0.15 && currentSlide > 0) {
+      setCurrentSlide(currentSlide - 1);
+    }
+    setDragX(0);
+    setDragging(false);
+  };
+
+  // Auto slide
   useEffect(() => {
+    if (dragging) return;
     const timer = window.setTimeout(
       () => setCurrentSlide((prev) => (prev + 1) % slides.length),
       SLIDE_INTERVAL
     );
     return () => window.clearTimeout(timer);
-  }, [currentSlide, slides.length]);
+  }, [currentSlide, slides.length, dragging]);
 
   // ==========================================
   // FILTER PRODUCTS
   // ==========================================
   const filteredProducts = products.filter((product) => {
+    
     const matchesSearch = (product.name || "")
       .toLowerCase()
       .includes(search.toLowerCase());
@@ -213,51 +212,100 @@ const onDragEnd = () => {
       <Navbar />
 
       {/* =========================
-          HERO — full width banner
+          HERO — full width banner + cool vibe
       ========================= */}
-      <section className="w-full">
+      <section className="group w-full">
         <div className="relative aspect-4/3 w-full overflow-hidden bg-line sm:aspect-video lg:aspect-21/9">
-          <img
-            key={slide.image}
-            src={slide.image}
-            alt={slide.alt}
-            className="home-hero-img absolute inset-0 h-full w-full object-cover object-center"
-          />
+          {/* TRACK (drag/swipe) */}
+          <div
+            ref={heroRef}
+            onPointerDown={onDragStart}
+            onPointerMove={onDragMove}
+            onPointerUp={onDragEnd}
+            onPointerCancel={onDragEnd}
+            className="absolute inset-0 touch-pan-y select-none"
+          >
+            <div
+              className={`absolute inset-0 flex ${dragging ? "" : "home-hero-track"}`}
+              style={{
+                transform: `translateX(calc(-${currentSlide * 100}% + ${dragX}px))`,
+              }}
+            >
+              {slides.map((s, index) => (
+                <img
+                  key={index}
+                  src={s.image}
+                  alt={s.alt}
+                  draggable={false}
+                  className="h-full w-full shrink-0 object-cover object-center"
+                />
+              ))}
+            </div>
+          </div>
 
-         <div
-  ref={heroRef}
-  onPointerDown={onDragStart}
-  onPointerMove={onDragMove}
-  onPointerUp={onDragEnd}
-  onPointerCancel={onDragEnd}
-  className="relative aspect-4/3 w-full touch-pan-y select-none overflow-hidden bg-line sm:aspect-video lg:aspect-21/9"
->
-  <div
-    className={`absolute inset-0 flex ${dragging ? "" : "home-hero-track"}`}
-    style={{
-      transform: `translateX(calc(-${currentSlide * 100}% + ${dragX}px))`,
-    }}
-  >
-    {slides.map((s, index) => (
-      <img
-        key={index}
-        src={s.image}
-        alt={s.alt}
-        draggable={false}
-        className="h-full w-full shrink-0 object-cover object-center"
-      />
-    ))}
-  </div>
+          {/* ===== COOL LAYERS ===== */}
 
-  {/* dots stay the same */}
-</div>
+          {/* 1. Progress bar */}
+          <div className="absolute left-0 right-0 top-0 z-10 h-0.5 bg-white/10">
+            <div
+              key={`progress-${currentSlide}`}
+              className="h-full bg-cream"
+              style={{
+                animation: `hero-progress ${SLIDE_INTERVAL}ms linear forwards`,
+              }}
+            />
+          </div>
+
+          {/* 2. Gradient overlays */}
+          <div className="pointer-events-none absolute inset-0 z-1 bg-linear-to-t from-espresso/50 via-espresso/10 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 z-1 bg-linear-to-r from-espresso/30 via-transparent to-transparent" />
+
+       
+
+       
+
+          {/* 5. Dots */}
+          <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 sm:bottom-10">
+            {slides.map((_, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => setCurrentSlide(index)}
+                aria-label={`Go to slide ${index + 1}`}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  currentSlide === index
+                    ? "w-8 bg-cream"
+                    : "w-1.5 bg-cream/40 hover:bg-cream/70"
+                }`}
+              />
+            ))}
+          </div>
+
+          {/* 6. Arrows — show on hover */}
+          <button
+            type="button"
+            onClick={previousSlide}
+            aria-label="Previous slide"
+            className="absolute left-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-white/10 text-cream opacity-0 backdrop-blur-sm transition-all duration-300 hover:bg-cream hover:text-espresso group-hover:opacity-100 sm:left-8 sm:h-12 sm:w-12"
+          >
+            <ArrowLeft size={18} />
+          </button>
+
+          <button
+            type="button"
+            onClick={nextSlide}
+            aria-label="Next slide"
+            className="absolute right-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-white/10 text-cream opacity-0 backdrop-blur-sm transition-all duration-300 hover:bg-cream hover:text-espresso group-hover:opacity-100 sm:right-8 sm:h-12 sm:w-12"
+          >
+            <ArrowRight size={18} />
+          </button>
         </div>
       </section>
 
       {/* =========================
           PROMOTIONS
       ========================= */}
-      <div className="home-reveal scroll-mt-24">
+      <div className="home-reveal scroll-mt-24" id="promotions">
         <PromotionSection />
       </div>
 
@@ -335,6 +383,7 @@ const onDragEnd = () => {
               </button>
             </div>
           ) : filteredProducts.length > 0 ? (
+            
             <div className="home-product-grid grid grid-cols-2 items-stretch gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 lg:grid-cols-3 xl:grid-cols-4">
               {filteredProducts.map((product) => (
                 <div key={product.id} className="home-reveal">
@@ -374,8 +423,7 @@ const onDragEnd = () => {
       {/* =========================
           FOOTER
       ========================= */}
-      <footer id="contact"  className="bg-white text-espresso">
-        
+      <footer id="contact" className="bg-white text-espresso">
         <div className="mx-auto max-w-7xl px-5 pt-16 pb-8 sm:px-8 sm:pt-20 lg:px-10">
           <div className="grid gap-12 lg:grid-cols-[1.2fr_2fr] lg:gap-16">
             {/* LEFT — Brand + Socials */}

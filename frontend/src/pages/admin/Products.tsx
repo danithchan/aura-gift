@@ -451,177 +451,187 @@ const Products = () => {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-line bg-white/60 shadow-sm">
+           <div className="overflow-hidden rounded-2xl border border-line bg-white/60 shadow-sm">
         {loading ? (
           <div className="flex min-h-75 items-center justify-center">
             <div className="flex items-center gap-3 text-sm text-muted">
-              <Loader2
-                size={20}
-                className="animate-spin"
-              />
+              <Loader2 size={20} className="animate-spin" />
               Loading products...
             </div>
           </div>
         ) : products.length === 0 ? (
           <div className="flex min-h-75 flex-col items-center justify-center">
-            <Package
-              size={32}
-              className="text-muted"
-            />
-
-            <h3 className="mt-4 font-semibold">
-              No products found
-            </h3>
-
+            <Package size={32} className="text-muted" />
+            <h3 className="mt-4 font-semibold">No products found</h3>
             <p className="mt-1 text-sm text-muted">
               Try another search or add a product.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-line bg-cream-deep text-left">
-                  <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">
-                    Product
-                  </th>
-
-                  <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">
-                    Category
-                  </th>
-
-                  <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">
-                    Price
-                  </th>
-
-                  <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">
-                    Stock
-                  </th>
-
-                  <th className="px-6 py-4 text-right text-xs font-semibold uppercase text-espresso/40">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {products.map(
-                  (product) => (
-                    <tr
-                      key={product.id}
-                      className="border-b border-line last:border-0"
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-4">
-                          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cream-deep">
-                            {product.image ? (
-                              <img
-                                src={
-                                  product.image
-                                }
-                                alt={
-                                  product.name
-                                }
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center">
-                                <ImagePlus
-                                  size={20}
-                                  className="text-muted"
-                                />
-                              </div>
-                            )}
-                          </div>
-
-                          <div>
-                            <p className="text-sm font-semibold">
-                              {product.name}
-                            </p>
-
-                            <p className="mt-1 max-w-70 truncate text-xs text-muted">
-                              {product.description ||
-                                "No description"}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <span className="rounded-full bg-cream-deep px-3 py-1.5 text-xs font-medium text-muted">
-                          {product.category
-                            ?.name ||
-                            "No category"}
-                        </span>
-                      </td>
-
-                      <td className="px-6 py-4 text-sm font-semibold">
-                        $
-                        {formatPrice(
-                          product.price
-                        )}
-                      </td>
-
-                      <td className="px-6 py-4">
-                        {product.stock > 0 ? (
-                          <span className="rounded-full bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">
-                            {product.stock} in stock
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600">
-                            Out of stock
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedProduct(
-                                product
-                              )
-                            }
-                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-cream-deep"
-                          >
-                            <Eye size={16} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openEditForm(
-                                product
-                              )
-                            }
-                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-cream-deep"
-                          >
-                            <Edit size={16} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleDelete(
-                                product
-                              )
-                            }
-                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-100 text-red-500 hover:bg-red-50"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </td>
+          <>
+            {/* ✅ DESKTOP: Table (≥ md) */}
+            <div className="hidden md:block">
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-line bg-cream-deep text-left">
+                      <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">Product</th>
+                      <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">Category</th>
+                      <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">Price</th>
+                      <th className="px-6 py-4 text-xs font-semibold uppercase text-espresso/40">Stock</th>
+                      <th className="px-6 py-4 text-right text-xs font-semibold uppercase text-espresso/40">Actions</th>
                     </tr>
-                  )
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody>
+                    {products.map((product) => (
+                      <tr key={product.id} className="border-b border-line last:border-0">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-4">
+                            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-cream-deep">
+                              {product.image ? (
+                                <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center">
+                                  <ImagePlus size={20} className="text-muted" />
+                                </div>
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold">{product.name}</p>
+                              <p className="mt-1 max-w-70 truncate text-xs text-muted">
+                                {product.description || "No description"}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="rounded-full bg-cream-deep px-3 py-1.5 text-xs font-medium text-muted">
+                            {product.category?.name || "No category"}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-sm font-semibold">${formatPrice(product.price)}</td>
+                        <td className="px-6 py-4">
+                          {product.stock > 0 ? (
+                            <span className="rounded-full bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">
+                              {product.stock} in stock
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600">
+                              Out of stock
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedProduct(product)}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-cream-deep"
+                            >
+                              <Eye size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditForm(product)}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted hover:bg-cream-deep"
+                            >
+                              <Edit size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(product)}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-100 text-red-500 hover:bg-red-50"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* ✅ MOBILE: Horizontal swipe carousel (< md) */}
+            <div className="hide-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 md:hidden">
+              {products.map((product) => (
+                <div
+                  key={product.id}
+                  className="w-[78%] max-w-75 shrink-0 snap-center overflow-hidden rounded-2xl border border-line bg-white shadow-sm"
+                >
+                  {/* Image */}
+                  <div className="relative aspect-square w-full overflow-hidden bg-cream-deep">
+                    {product.image ? (
+                      <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <ImagePlus size={32} className="text-muted" />
+                      </div>
+                    )}
+
+                    {/* Stock badge */}
+                    <div className="absolute left-3 top-3">
+                      {product.stock > 0 ? (
+                        <span className="rounded-full bg-green-500 px-2.5 py-1 text-[10px] font-semibold text-white shadow">
+                          {product.stock} in stock
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-red-500 px-2.5 py-1 text-[10px] font-semibold text-white shadow">
+                          Out of stock
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Info */}
+                  <div className="p-4">
+                    <p className="text-[10px] uppercase tracking-[0.15em] text-muted">
+                      {product.category?.name || "No category"}
+                    </p>
+                    <h3 className="mt-1.5 truncate text-sm font-semibold text-espresso">
+                      {product.name}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-xs text-muted">
+                      {product.description || "No description"}
+                    </p>
+                    <p className="mt-3 text-lg font-bold text-espresso">
+                      ${formatPrice(product.price)}
+                    </p>
+
+                    {/* Actions */}
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProduct(product)}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-cream-deep py-2 text-xs font-medium text-espresso hover:bg-cream"
+                      >
+                        <Eye size={14} />
+                        View
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditForm(product)}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-espresso py-2 text-xs font-medium text-cream hover:bg-espresso/80"
+                      >
+                        <Edit size={14} />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(product)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-100 text-red-500 hover:bg-red-50"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
-
       <div className="rounded-2xl border border-line bg-white/60 shadow-sm">
         <PaginationControls
           pagination={pagination}

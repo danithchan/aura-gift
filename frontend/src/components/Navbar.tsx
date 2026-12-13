@@ -677,11 +677,6 @@ function Navbar() {
               </>
             ) : (
               <>
-                <Link to="/login" onClick={closeAll} className={menuItemClass}>
-                  <User size={17} strokeWidth={1.6} />
-                  Login
-                </Link>
-
                 <Link
                   to="/register"
                   onClick={closeAll}

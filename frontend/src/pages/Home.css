@@ -2,3 +2,80 @@
 .home-hero-track {
   transition: transform 700ms cubic-bezier(0.4, 0, 0.2, 1);
 }
+/* ============================================
+   HERO — drag track + progress bar
+   ============================================ */
+.home-hero-track {
+  transition: transform 600ms cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+
+@keyframes hero-progress {
+  from { width: 0%; }
+  to   { width: 100%; }
+}
+
+/* ============================================
+   REVEAL ON SCROLL
+   ============================================ */
+.home-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 650ms ease,
+    transform 650ms cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+
+.home-reveal.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ============================================
+   PRODUCT GRID — staggered reveal
+   ============================================ */
+.home-product-grid > .home-reveal:nth-child(1) { transition-delay: 0ms; }
+.home-product-grid > .home-reveal:nth-child(2) { transition-delay: 70ms; }
+.home-product-grid > .home-reveal:nth-child(3) { transition-delay: 140ms; }
+.home-product-grid > .home-reveal:nth-child(4) { transition-delay: 210ms; }
+.home-product-grid > .home-reveal:nth-child(5) { transition-delay: 280ms; }
+.home-product-grid > .home-reveal:nth-child(6) { transition-delay: 350ms; }
+.home-product-grid > .home-reveal:nth-child(7) { transition-delay: 420ms; }
+.home-product-grid > .home-reveal:nth-child(8) { transition-delay: 490ms; }
+
+/* ============================================
+   REDUCED MOTION
+   ============================================ */
+@media (prefers-reduced-motion: reduce) {
+  .home-page *,
+  .home-page *::before,
+  .home-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .home-reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* ============================================
+   MOBILE PRODUCT CAROUSEL
+   ============================================ */
+.hide-scrollbar {
+  -ms-overflow-style: none;      /* IE / Edge */
+  scrollbar-width: none;         /* Firefox */
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;                 /* Chrome / Safari */
+}
+
+/* optional: smooth snapping on iOS */
+@supports (scroll-snap-type: x mandatory) {
+  .hide-scrollbar {
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+}
