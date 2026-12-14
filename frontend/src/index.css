@@ -8,8 +8,8 @@
   --color-muted: #7A625A;
   --color-winter: #CFE1E2;
 
-  --font-serif: "Cormorant Garamond", ui-serif, Georgia, serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", "Kantumruy Pro", ui-serif, Georgia, serif;
+--font-sans: "DM Sans", "Kantumruy Pro", ui-sans-serif, system-ui, sans-serif;
 }
 
 body {

@@ -17,6 +17,7 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useFavorite } from "../context/FavoriteContext";
 import { getCategories, type Category } from "../api/category.api";
+import { useTranslation } from "react-i18next";
 
 const POPULAR_SEARCHES = [
   "Birthday",
@@ -27,6 +28,10 @@ const POPULAR_SEARCHES = [
 ];
 
 function Navbar() {
+  const { t, i18n } = useTranslation();
+  const isKm = i18n.language === "km";
+
+  const toggleLanguage = () => i18n.changeLanguage(isKm ? "en" : "km");
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isShopOpen, setIsShopOpen] = useState(false);
   const [isMobileShopOpen, setIsMobileShopOpen] = useState(false);
@@ -81,7 +86,6 @@ function Navbar() {
     setSearchValue("");
   };
 
-  // Run an action after we are on the Home page
   const runOnHome = (action: () => void) => {
     if (isHome) {
       window.setTimeout(action, 100);
@@ -116,7 +120,6 @@ function Navbar() {
     runOnHome(() => scrollToId(sectionId));
   };
 
-  // categoryId = null means "All products"
   const goToCategory = (categoryId: number | null) => {
     closeAll();
 
@@ -265,7 +268,7 @@ function Navbar() {
                 onClick={goHome}
                 className={pillClass(isHome)}
               >
-                Home
+                {t("nav.home")}
               </button>
 
               <button
@@ -274,7 +277,7 @@ function Navbar() {
                 aria-expanded={isShopOpen}
                 className={`${pillClass(false)} flex items-center gap-1.5`}
               >
-                Shop
+                {t("nav.shop")}
                 <ChevronDown
                   size={14}
                   strokeWidth={1.8}
@@ -308,7 +311,7 @@ function Navbar() {
                 }}
                 className={pillClass(location.pathname === "/promotions")}
               >
-                Promotion
+                {t("nav.promotion")}
               </button>
 
               <button
@@ -316,12 +319,21 @@ function Navbar() {
                 onClick={() => goToSection("contact")}
                 className={pillClass(false)}
               >
-                Contact
+                {t("nav.contact")}
               </button>
             </div>
 
             {/* Icons */}
             <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={toggleLanguage}
+                aria-label="Change language"
+                className="hidden h-10 items-center rounded-full px-3 text-xs font-semibold text-espresso transition-colors hover:bg-cream-deep md:flex"
+              >
+                {isKm ? "EN" : "ខ្មែរ"}
+              </button>
+
               {/* Desktop search */}
               <button
                 type="button"
@@ -404,7 +416,7 @@ function Navbar() {
                           className={menuItemClass}
                         >
                           <User size={17} strokeWidth={1.6} />
-                          My Profile
+                          {t("nav.myProfile")}
                         </Link>
 
                         <Link
@@ -413,7 +425,7 @@ function Navbar() {
                           className={menuItemClass}
                         >
                           <Package size={17} strokeWidth={1.6} />
-                          My Orders
+                          {t("nav.myOrders")}
                         </Link>
 
                         <div className="my-1 border-t border-line" />
@@ -424,7 +436,7 @@ function Navbar() {
                           className={menuItemClass}
                         >
                           <LogOut size={17} strokeWidth={1.6} />
-                          Logout
+                          {t("nav.logout")}
                         </button>
                       </div>
                     )}
@@ -435,7 +447,7 @@ function Navbar() {
                     onClick={closeAll}
                     className="rounded-full bg-espresso px-6 py-2.5 text-sm font-medium text-cream transition hover:opacity-85"
                   >
-                    Login
+                    {t("nav.login")}
                   </Link>
                 )}
               </div>
@@ -453,7 +465,7 @@ function Navbar() {
             {/* Categories */}
             <div>
               <p className="mb-4 text-[11px] uppercase tracking-[0.3em] text-muted">
-                Shop by occasion
+                {t("nav.shopByOccasion")}
               </p>
 
               <div className="grid grid-cols-2 gap-x-10">
@@ -473,7 +485,7 @@ function Navbar() {
                   onClick={() => goToCategory(null)}
                   className="flex items-center gap-2 border-b border-line py-3.5 text-left font-serif text-2xl text-espresso transition-opacity hover:opacity-60"
                 >
-                  All products
+                  {t("nav.allProducts")}
                   <ArrowRight size={20} strokeWidth={1.5} />
                 </button>
               </div>
@@ -482,11 +494,11 @@ function Navbar() {
             {/* Free delivery card */}
             <div className="flex flex-col justify-between rounded-3xl bg-espresso p-8">
               <p className="text-[11px] uppercase tracking-[0.3em] text-cream/70">
-                Free delivery
+                {t("nav.freeDelivery")}
               </p>
 
               <p className="mt-6 font-serif text-[40px] italic text-cream">
-                On orders over{" "}
+                {t("nav.onOrdersOver")}{" "}
                 <span className="font-sans font-extralight">50$</span>
               </p>
 
@@ -495,7 +507,7 @@ function Navbar() {
                 onClick={() => goToCategory(null)}
                 className="mt-8 self-start rounded-full bg-winter px-6 py-3 text-sm font-medium text-espresso transition hover:opacity-85"
               >
-                Shop all gifts
+                {t("nav.shopAllGifts")}
               </button>
             </div>
           </div>
@@ -542,7 +554,7 @@ function Navbar() {
 
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <span className="mr-1 text-[11px] uppercase tracking-[0.2em] text-muted">
-                Popular
+                {t("nav.popular")}
               </span>
 
               {POPULAR_SEARCHES.map((item) => (
@@ -567,7 +579,7 @@ function Navbar() {
         <div className="max-h-[calc(100vh-5rem)] overflow-y-auto border-t border-line bg-white px-5 py-5 md:hidden">
           <div className="flex flex-col gap-1">
             <button type="button" onClick={goHome} className={menuItemClass}>
-              Home
+              {t("nav.home")}
             </button>
 
             {/* Shop accordion */}
@@ -577,7 +589,7 @@ function Navbar() {
               aria-expanded={isMobileShopOpen}
               className={`${menuItemClass} justify-between`}
             >
-              Shop
+              {t("nav.shop")}
               <ChevronDown
                 size={16}
                 strokeWidth={1.8}
@@ -605,7 +617,7 @@ function Navbar() {
                   onClick={() => goToCategory(null)}
                   className={`${menuItemClass} font-medium`}
                 >
-                  All products
+                  {t("nav.allProducts")}
                   <ArrowRight size={15} strokeWidth={1.6} />
                 </button>
               </div>
@@ -619,7 +631,7 @@ function Navbar() {
               }}
               className={menuItemClass}
             >
-              Promotion
+              {t("nav.promotion")}
             </button>
 
             <button
@@ -627,7 +639,15 @@ function Navbar() {
               onClick={() => goToSection("contact")}
               className={menuItemClass}
             >
-              Contact
+              {t("nav.contact")}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className={menuItemClass}
+            >
+              {isKm ? "English" : "ភាសាខ្មែរ"}
             </button>
 
             <Link
@@ -637,7 +657,7 @@ function Navbar() {
             >
               <span className="flex items-center gap-3">
                 <Heart size={17} strokeWidth={1.6} />
-                Favorites
+                {t("nav.favorites")}
               </span>
 
               {favoriteCount > 0 && (
@@ -663,7 +683,7 @@ function Navbar() {
                   className={menuItemClass}
                 >
                   <Package size={17} strokeWidth={1.6} />
-                  My Orders
+                  {t("nav.myOrders")}
                 </Link>
 
                 <button
@@ -672,7 +692,7 @@ function Navbar() {
                   className={menuItemClass}
                 >
                   <LogOut size={17} strokeWidth={1.6} />
-                  Logout
+                  {t("nav.logout")}
                 </button>
               </>
             ) : (
@@ -682,7 +702,7 @@ function Navbar() {
                   onClick={closeAll}
                   className="mt-1 rounded-full bg-espresso px-4 py-3.5 text-center text-sm font-medium text-cream"
                 >
-                  Create account
+                  {t("nav.createAccount")}
                 </Link>
               </>
             )}

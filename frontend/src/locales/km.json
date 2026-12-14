@@ -1,0 +1,21 @@
+{
+  "nav": {
+    "home": "ទំព័រដើម",
+    "shop": "ទិញទំនិញ",
+    "promotion": "ប្រូម៉ូសិន",
+    "contact": "ទំនាក់ទំនង",
+    "login": "ចូលប្រើប្រាស់",
+    "favorites": "ចំណូលចិត្ត",
+    "myProfile": "គណនីរបស់ខ្ញុំ",
+    "myOrders": "ការកុម្ម៉ង់របស់ខ្ញុំ",
+    "logout": "ចាកចេញ",
+    "createAccount": "បង្កើតគណនី",
+    "searchPlaceholder": "ស្វែងរកអំណោយ...",
+    "popular": "ពេញនិយម",
+    "shopByOccasion": "ទិញតាមឱកាស",
+    "allProducts": "ផលិតផលទាំងអស់",
+    "shopAllGifts": "មើលអំណោយទាំងអស់",
+    "freeDelivery": "ដឹកជញ្ជូនឥតគិតថ្លៃ",
+    "onOrdersOver": "សម្រាប់ការកុម្ម៉ង់លើស"
+  }
+}

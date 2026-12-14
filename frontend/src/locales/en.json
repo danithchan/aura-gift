@@ -1,0 +1,21 @@
+{
+  "nav": {
+    "home": "Home",
+    "shop": "Shop",
+    "promotion": "Promotion",
+    "contact": "Contact",
+    "login": "Login",
+    "favorites": "Favorites",
+    "myProfile": "My Profile",
+    "myOrders": "My Orders",
+    "logout": "Logout",
+    "createAccount": "Create account",
+    "searchPlaceholder": "Search for gifts...",
+    "popular": "Popular",
+    "shopByOccasion": "Shop by occasion",
+    "allProducts": "All products",
+    "shopAllGifts": "Shop all gifts",
+    "freeDelivery": "Free delivery",
+    "onOrdersOver": "On orders over"
+  }
+}

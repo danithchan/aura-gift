@@ -9,7 +9,7 @@ import { PromotionProvider } from "./context/PromotionContext";
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
 import { FavoriteProvider } from "./context/FavoriteContext";
-
+import "./i18n";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ToastProvider>
