@@ -2,11 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Search } from "lucide-react";
 import { siFacebook, siInstagram, siTelegram, siTiktok } from "simple-icons";
 
-import birthdayGift from "../assets/birthday-gift.jpg";
-import anniversaryGift from "../assets/anniversary-gift.jpg";
-import personalizedGift from "../assets/personalized-gift.jpg";
-import promotionGift from "../assets/promotion-gift.jpg";
-
 import { getCategories, type Category } from "../api/category.api";
 import { getProducts, type Product } from "../api/product.api";
 import { getHeroImages } from "../api/heroImage.api";
@@ -16,6 +11,7 @@ import PromotionSection from "../components/PromotionSection";
 import "./Home.css";
 
 const SLIDE_INTERVAL = 5000;
+const MOBILE_ROW_SIZE = 5;
 
 function Home() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -132,23 +128,26 @@ function Home() {
   // HERO SLIDES
   // ==========================================
   const slides = useMemo(
-    () => [
-      { alt: "Birthday gifts", image: heroImages.birthday || birthdayGift },
-      { alt: "Anniversary gifts", image: heroImages.anniversary || anniversaryGift },
-      { alt: "Personalized gifts", image: heroImages.personalized || personalizedGift },
-      { alt: "Special offer", image: heroImages.promotion || promotionGift },
-    ],
+    () =>
+      [
+        { alt: "Birthday gifts", image: heroImages.birthday || "" },
+        { alt: "Anniversary gifts", image: heroImages.anniversary || "" },
+        { alt: "Personalized gifts", image: heroImages.personalized || "" },
+        { alt: "Special offer", image: heroImages.promotion || "" },
+      ].filter((s) => s.image),
     [heroImages]
   );
 
   // ==========================================
   // DRAG / SLIDE CONTROLS (must be AFTER slides)
   // ==========================================
+  const slideCount = slides.length || 1;
+
   const nextSlide = () =>
-    setCurrentSlide((p) => (p + 1) % slides.length);
+    setCurrentSlide((p) => (p + 1) % slideCount);
 
   const previousSlide = () =>
-    setCurrentSlide((p) => (p - 1 + slides.length) % slides.length);
+    setCurrentSlide((p) => (p - 1 + slideCount) % slideCount);
 
   const onDragStart = (e: React.PointerEvent) => {
     dragStart.current = e.clientX;
@@ -175,7 +174,7 @@ function Home() {
 
   // Auto slide
   useEffect(() => {
-    if (dragging) return;
+    if (dragging || slides.length === 0) return;
     const timer = window.setTimeout(
       () => setCurrentSlide((prev) => (prev + 1) % slides.length),
       SLIDE_INTERVAL
@@ -187,7 +186,6 @@ function Home() {
   // FILTER PRODUCTS
   // ==========================================
   const filteredProducts = products.filter((product) => {
-    
     const matchesSearch = (product.name || "")
       .toLowerCase()
       .includes(search.toLowerCase());
@@ -207,6 +205,17 @@ function Home() {
     setSelectedCategory(null);
   };
 
+  // ==========================================
+  // MOBILE: chunk products into rows of 5
+  // ==========================================
+  const productRows: Product[][] = useMemo(() => {
+    const rows: Product[][] = [];
+    for (let i = 0; i < filteredProducts.length; i += MOBILE_ROW_SIZE) {
+      rows.push(filteredProducts.slice(i, i + MOBILE_ROW_SIZE));
+    }
+    return rows;
+  }, [filteredProducts]);
+
   return (
     <div className="home-page min-h-screen bg-cream text-espresso">
       <Navbar />
@@ -214,93 +223,91 @@ function Home() {
       {/* =========================
           HERO — full width banner + cool vibe
       ========================= */}
-      <section className="group w-full">
-        <div className="relative aspect-4/3 w-full overflow-hidden bg-line sm:aspect-video lg:aspect-21/9">
-          {/* TRACK (drag/swipe) */}
-          <div
-            ref={heroRef}
-            onPointerDown={onDragStart}
-            onPointerMove={onDragMove}
-            onPointerUp={onDragEnd}
-            onPointerCancel={onDragEnd}
-            className="absolute inset-0 touch-pan-y select-none"
-          >
+      {slides.length > 0 && (
+        <section className="group w-full">
+          <div className="relative aspect-4/3 w-full overflow-hidden bg-line sm:aspect-video lg:aspect-21/9">
+            {/* TRACK (drag/swipe) */}
             <div
-              className={`absolute inset-0 flex ${dragging ? "" : "home-hero-track"}`}
-              style={{
-                transform: `translateX(calc(-${currentSlide * 100}% + ${dragX}px))`,
-              }}
+              ref={heroRef}
+              onPointerDown={onDragStart}
+              onPointerMove={onDragMove}
+              onPointerUp={onDragEnd}
+              onPointerCancel={onDragEnd}
+              className="absolute inset-0 touch-pan-y select-none"
             >
-              {slides.map((s, index) => (
-                <img
+              <div
+                className={`absolute inset-0 flex ${dragging ? "" : "home-hero-track"}`}
+                style={{
+                  transform: `translateX(calc(-${currentSlide * 100}% + ${dragX}px))`,
+                }}
+              >
+                {slides.map((s, index) => (
+                  <img
+                    key={index}
+                    src={s.image}
+                    alt={s.alt}
+                    draggable={false}
+                    className="h-full w-full shrink-0 object-cover object-center"
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* ===== COOL LAYERS ===== */}
+
+            {/* 1. Progress bar */}
+            <div className="absolute left-0 right-0 top-0 z-10 h-0.5 bg-white/10">
+              <div
+                key={`progress-${currentSlide}`}
+                className="h-full bg-cream"
+                style={{
+                  animation: `hero-progress ${SLIDE_INTERVAL}ms linear forwards`,
+                }}
+              />
+            </div>
+
+            {/* 2. Gradient overlays */}
+            <div className="pointer-events-none absolute inset-0 z-1 bg-linear-to-t from-espresso/50 via-espresso/10 to-transparent" />
+            <div className="pointer-events-none absolute inset-0 z-1 bg-linear-to-r from-espresso/30 via-transparent to-transparent" />
+
+            {/* 5. Dots */}
+            <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 sm:bottom-10">
+              {slides.map((_, index) => (
+                <button
                   key={index}
-                  src={s.image}
-                  alt={s.alt}
-                  draggable={false}
-                  className="h-full w-full shrink-0 object-cover object-center"
+                  type="button"
+                  onClick={() => setCurrentSlide(index)}
+                  aria-label={`Go to slide ${index + 1}`}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    currentSlide === index
+                      ? "w-8 bg-cream"
+                      : "w-1.5 bg-cream/40 hover:bg-cream/70"
+                  }`}
                 />
               ))}
             </div>
+
+            {/* 6. Arrows — show on hover */}
+            <button
+              type="button"
+              onClick={previousSlide}
+              aria-label="Previous slide"
+              className="absolute left-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-white/10 text-cream opacity-0 backdrop-blur-sm transition-all duration-300 hover:bg-cream hover:text-espresso group-hover:opacity-100 sm:left-8 sm:h-12 sm:w-12"
+            >
+              <ArrowLeft size={18} />
+            </button>
+
+            <button
+              type="button"
+              onClick={nextSlide}
+              aria-label="Next slide"
+              className="absolute right-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-white/10 text-cream opacity-0 backdrop-blur-sm transition-all duration-300 hover:bg-cream hover:text-espresso group-hover:opacity-100 sm:right-8 sm:h-12 sm:w-12"
+            >
+              <ArrowRight size={18} />
+            </button>
           </div>
-
-          {/* ===== COOL LAYERS ===== */}
-
-          {/* 1. Progress bar */}
-          <div className="absolute left-0 right-0 top-0 z-10 h-0.5 bg-white/10">
-            <div
-              key={`progress-${currentSlide}`}
-              className="h-full bg-cream"
-              style={{
-                animation: `hero-progress ${SLIDE_INTERVAL}ms linear forwards`,
-              }}
-            />
-          </div>
-
-          {/* 2. Gradient overlays */}
-          <div className="pointer-events-none absolute inset-0 z-1 bg-linear-to-t from-espresso/50 via-espresso/10 to-transparent" />
-          <div className="pointer-events-none absolute inset-0 z-1 bg-linear-to-r from-espresso/30 via-transparent to-transparent" />
-
-       
-
-       
-
-          {/* 5. Dots */}
-          <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 sm:bottom-10">
-            {slides.map((_, index) => (
-              <button
-                key={index}
-                type="button"
-                onClick={() => setCurrentSlide(index)}
-                aria-label={`Go to slide ${index + 1}`}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  currentSlide === index
-                    ? "w-8 bg-cream"
-                    : "w-1.5 bg-cream/40 hover:bg-cream/70"
-                }`}
-              />
-            ))}
-          </div>
-
-          {/* 6. Arrows — show on hover */}
-          <button
-            type="button"
-            onClick={previousSlide}
-            aria-label="Previous slide"
-            className="absolute left-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-white/10 text-cream opacity-0 backdrop-blur-sm transition-all duration-300 hover:bg-cream hover:text-espresso group-hover:opacity-100 sm:left-8 sm:h-12 sm:w-12"
-          >
-            <ArrowLeft size={18} />
-          </button>
-
-          <button
-            type="button"
-            onClick={nextSlide}
-            aria-label="Next slide"
-            className="absolute right-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-white/10 text-cream opacity-0 backdrop-blur-sm transition-all duration-300 hover:bg-cream hover:text-espresso group-hover:opacity-100 sm:right-8 sm:h-12 sm:w-12"
-          >
-            <ArrowRight size={18} />
-          </button>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* =========================
           PROMOTIONS
@@ -383,20 +390,47 @@ function Home() {
               </button>
             </div>
           ) : filteredProducts.length > 0 ? (
-            
-            <div className="home-product-grid grid grid-cols-2 items-stretch gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 lg:grid-cols-3 xl:grid-cols-4">
-              {filteredProducts.map((product) => (
-                <div key={product.id} className="home-reveal">
-                  <ProductCard
-                    product={{
-                      ...product,
-                      description: product.description ?? undefined,
-                      image: product.image ?? undefined,
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
+            <>
+              {/* ✅ MOBILE (< sm): rows of 5, each row swipes left */}
+              <div className="space-y-5 sm:hidden">
+                {productRows.map((row: Product[], rowIndex: number) => (
+                  <div
+                    key={rowIndex}
+                    className="hide-scrollbar flex snap-x snap-proximity gap-3 overflow-x-auto px-5 pb-1"
+                  >
+                    {row.map((product: Product) => (
+                      <div
+                        key={product.id}
+                        className="w-[46%] max-w-47.5 shrink-0 snap-start"
+                      >
+                        <ProductCard
+                          product={{
+                            ...product,
+                            description: product.description ?? undefined,
+                            image: product.image ?? undefined,
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+
+              {/* ✅ DESKTOP (≥ sm): grid ដើម */}
+              <div className="home-product-grid hidden grid-cols-2 items-stretch gap-x-3 gap-y-6 sm:grid sm:gap-x-5 sm:gap-y-8 lg:grid-cols-3 xl:grid-cols-4">
+                {filteredProducts.map((product) => (
+                  <div key={product.id} className="home-reveal">
+                    <ProductCard
+                      product={{
+                        ...product,
+                        description: product.description ?? undefined,
+                        image: product.image ?? undefined,
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </>
           ) : (
             <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-line bg-white px-6 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-cream-deep">

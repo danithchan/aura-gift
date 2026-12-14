@@ -248,13 +248,16 @@ const Products = () => {
     }
   };
 
+  // ==========================================
+  // ✅ FIXED: handleSubmit with finally block
+  // ==========================================
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
     if (!form.name.trim()) {
-     showToast("Please enter product name.", "error");
+      showToast("Please enter product name.", "error");
       return;
     }
     if (!form.price.trim()) {
@@ -263,7 +266,7 @@ const Products = () => {
     }
 
     if (!form.categoryId) {
-      showToast("Please select a category.","error");
+      showToast("Please select a category.", "error");
       return;
     }
 
@@ -274,7 +277,7 @@ const Products = () => {
     );
 
     if (!Number.isFinite(price) || price < 0) {
-     showToast("Price must be a valid non-negative number.", "error");
+      showToast("Price must be a valid non-negative number.", "error");
       return;
     }
 
@@ -283,7 +286,9 @@ const Products = () => {
       stock < 0
     ) {
       showToast(
-        "Stock must be a valid non-negative integer.","error");
+        "Stock must be a valid non-negative integer.",
+        "error"
+      );
       return;
     }
 
@@ -291,7 +296,7 @@ const Products = () => {
       !Number.isInteger(categoryId) ||
       categoryId <= 0
     ) {
-      showToast("Please select a valid category.","error");
+      showToast("Please select a valid category.", "error");
       return;
     }
 
@@ -309,28 +314,28 @@ const Products = () => {
 
       if (selectedProduct) {
         await updateProduct(selectedProduct.id, data);
-
-        showToast(
-          "Product updated successfully."
-        );
+        showToast("Product updated successfully.");
       } else {
         await createProduct(data);
         setPage(1);
-
-        showToast(
-          "Product created successfully."
-        );
+        showToast("Product created successfully.");
       }
 
-      setLoading(true);
+      // ✅ លុប setLoading(true) ចេញ — reloadVersion គ្រប់គ្រាន់ហើយ
       setReloadVersion((version) => version + 1);
       closeForm();
     } catch (error: unknown) {
       console.error("Failed to save product:", error);
       showToast(
-        getApiErrorMessage(error, "Failed to save product. Please try again."),
+        getApiErrorMessage(
+          error,
+          "Failed to save product. Please try again."
+        ),
         "error"
       );
+    } finally {
+      // ✅ បន្ថែម block នេះ — reset saving state ជានិច្ច
+      setSaving(false);
     }
   };
 
@@ -353,9 +358,7 @@ const Products = () => {
       setLoading(true);
       setReloadVersion((version) => version + 1);
 
-      showToast(
-        "Product deleted successfully."
-      );
+      showToast("Product deleted successfully.");
     } catch (error: unknown) {
       console.error("Failed to delete product:", error);
       showToast(
@@ -367,6 +370,7 @@ const Products = () => {
       );
     }
   };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -389,7 +393,7 @@ const Products = () => {
         <button
           type="button"
           onClick={openAddForm}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-espresso px-5 py-3 text-sm font-medium  text-cream hover:bg-winter hover:text-espresso"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-espresso px-5 py-3 text-sm font-medium text-cream hover:bg-winter hover:text-espresso"
         >
           <Plus size={18} />
           Add Product
@@ -413,9 +417,7 @@ const Products = () => {
           </p>
 
           <p className="mt-2 text-2xl font-semibold">
-            {
-              summary.inStockProducts
-            }
+            {summary.inStockProducts}
           </p>
         </div>
 
@@ -425,9 +427,7 @@ const Products = () => {
           </p>
 
           <p className="mt-2 text-2xl font-semibold">
-            {
-              summary.outOfStockProducts
-            }
+            {summary.outOfStockProducts}
           </p>
         </div>
       </div>
@@ -451,7 +451,7 @@ const Products = () => {
         </div>
       </div>
 
-           <div className="overflow-hidden rounded-2xl border border-line bg-white/60 shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white/60 shadow-sm">
         {loading ? (
           <div className="flex min-h-75 items-center justify-center">
             <div className="flex items-center gap-3 text-sm text-muted">
@@ -632,6 +632,7 @@ const Products = () => {
           </>
         )}
       </div>
+
       <div className="rounded-2xl border border-line bg-white/60 shadow-sm">
         <PaginationControls
           pagination={pagination}
@@ -996,4 +997,5 @@ const Products = () => {
     </div>
   );
 };
+
 export default Products;
