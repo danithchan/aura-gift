@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Search } from "lucide-react";
 import { siFacebook, siInstagram, siTelegram, siTiktok } from "simple-icons";
+import { useTranslation } from "react-i18next";
 
 import { getCategories, type Category } from "../api/category.api";
 import { getProducts, type Product } from "../api/product.api";
 import { getHeroImages } from "../api/heroImage.api";
+import { translateCategory } from "../utils/category";
 import Navbar from "../components/Navbar";
 import ProductCard from "../components/ProductCard";
 import PromotionSection from "../components/PromotionSection";
@@ -14,6 +16,9 @@ const SLIDE_INTERVAL = 5000;
 const MOBILE_ROW_SIZE = 5;
 
 function Home() {
+  const { t, i18n } = useTranslation();
+  const isKm = i18n.language?.startsWith("km") ?? false;
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [heroImages, setHeroImages] = useState<Record<string, string>>({});
@@ -196,9 +201,12 @@ function Home() {
     return matchesSearch && matchesCategory;
   });
 
-  const selectedCategoryName =
-    categories.find((category) => category.id === selectedCategory)?.name ||
-    null;
+  const selectedCategoryName = (() => {
+    const name = categories.find(
+      (category) => category.id === selectedCategory
+    )?.name;
+    return name ? translateCategory(name, isKm) : null;
+  })();
 
   const clearFilters = () => {
     setSearch("");
@@ -252,8 +260,6 @@ function Home() {
                 ))}
               </div>
             </div>
-
-            {/* ===== COOL LAYERS ===== */}
 
             {/* 1. Progress bar */}
             <div className="absolute left-0 right-0 top-0 z-10 h-0.5 bg-white/10">
@@ -325,23 +331,28 @@ function Home() {
       >
         <div className="home-reveal flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.3em] text-muted">
-              A little something for everyone
-            </p>
-
+           <p
+  className={`text-muted ${
+    isKm
+      ? "text-sm tracking-normal"
+      : "text-[11px] uppercase tracking-[0.3em]"
+  }`}
+>
+  {t("home.eyebrow")}
+</p>
             <h2 className="mt-3 font-serif text-4xl font-medium tracking-tight sm:text-5xl">
-              {selectedCategoryName || "Popular Gifts"}
+              {selectedCategoryName || t("home.popularGifts")}
             </h2>
 
             {!search && selectedCategory === null && (
               <p className="mt-3 max-w-lg text-sm leading-6 text-muted">
-                Thoughtful little treasures, chosen to make their day.
+                {t("home.tagline")}
               </p>
             )}
 
             {search && (
               <p className="mt-3 text-sm text-muted">
-                Showing results for{" "}
+                {t("home.showingResults")}{" "}
                 <span className="font-medium text-espresso">“{search}”</span>
               </p>
             )}
@@ -352,7 +363,7 @@ function Home() {
               onClick={clearFilters}
               className="text-sm text-muted underline underline-offset-4 transition hover:text-espresso"
             >
-              Clear filters
+              {t("home.clearFilters")}
             </button>
           )}
         </div>
@@ -376,22 +387,22 @@ function Home() {
           ) : loadError ? (
             <div className="flex min-h-80 flex-col items-center justify-center rounded-3xl border border-line bg-white px-6 text-center">
               <h3 className="font-serif text-2xl">
-                We couldn’t load the gifts
+                {t("home.loadErrorTitle")}
               </h3>
               <p className="mt-2 text-sm text-muted">
-                Please check your connection and try again.
+                {t("home.loadErrorText")}
               </p>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
                 className="mt-6 rounded-full bg-espresso px-6 py-3 text-sm font-medium text-cream transition hover:opacity-85"
               >
-                Try again
+                {t("home.tryAgain")}
               </button>
             </div>
           ) : filteredProducts.length > 0 ? (
             <>
-              {/* ✅ MOBILE (< sm): rows of 5, each row swipes left */}
+              {/* MOBILE (< sm): rows of 5, each row swipes left */}
               <div className="space-y-5 sm:hidden">
                 {productRows.map((row: Product[], rowIndex: number) => (
                   <div
@@ -416,7 +427,7 @@ function Home() {
                 ))}
               </div>
 
-              {/* ✅ DESKTOP (≥ sm): grid ដើម */}
+              {/* DESKTOP (≥ sm): grid */}
               <div className="home-product-grid hidden grid-cols-2 items-stretch gap-x-3 gap-y-6 sm:grid sm:gap-x-5 sm:gap-y-8 lg:grid-cols-3 xl:grid-cols-4">
                 {filteredProducts.map((product) => (
                   <div key={product.id} className="home-reveal">
@@ -436,9 +447,11 @@ function Home() {
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-cream-deep">
                 <Search size={22} className="text-muted" />
               </div>
-              <h3 className="mt-5 font-serif text-2xl">No gifts found</h3>
+              <h3 className="mt-5 font-serif text-2xl">
+                {t("home.noGiftsTitle")}
+              </h3>
               <p className="mt-2 text-sm text-muted">
-                Try another search or category.
+                {t("home.noGiftsText")}
               </p>
               {(search || selectedCategory !== null) && (
                 <button
@@ -446,7 +459,7 @@ function Home() {
                   onClick={clearFilters}
                   className="mt-6 rounded-full bg-espresso px-6 py-3 text-sm font-medium text-cream transition hover:opacity-85"
                 >
-                  Show all gifts
+                  {t("home.showAll")}
                 </button>
               )}
             </div>
@@ -466,7 +479,7 @@ function Home() {
                 Chiro<span className="text-espresso/60">.</span>
               </p>
               <p className="mt-4 max-w-xs text-sm leading-6 text-muted">
-                Thoughtful gifts for the people and moments that mean the most.
+                {t("footer.tagline")}
               </p>
 
               <div className="mt-6 flex items-center gap-3">
@@ -521,29 +534,29 @@ function Home() {
             <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 sm:gap-6">
               <div>
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-espresso">
-                  Pages
+                  {t("footer.pages")}
                 </h3>
                 <ul className="mt-4 space-y-3">
-                  <li><a href="/" className="text-sm text-muted transition hover:text-espresso">Home</a></li>
-                  <li><a href="#products" className="text-sm text-muted transition hover:text-espresso">All Products</a></li>
-                  <li><a href="#promotions" className="text-sm text-muted transition hover:text-espresso">Promotions</a></li>
+                  <li><a href="/" className="text-sm text-muted transition hover:text-espresso">{t("footer.home")}</a></li>
+                  <li><a href="#products" className="text-sm text-muted transition hover:text-espresso">{t("footer.allProducts")}</a></li>
+                  <li><a href="#promotions" className="text-sm text-muted transition hover:text-espresso">{t("footer.promotions")}</a></li>
                 </ul>
               </div>
 
               <div>
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-espresso">
-                  Account
+                  {t("footer.account")}
                 </h3>
                 <ul className="mt-4 space-y-3">
-                  <li><a href="/profile" className="text-sm text-muted transition hover:text-espresso">Profile</a></li>
-                  <li><a href="/orders" className="text-sm text-muted transition hover:text-espresso">My Orders</a></li>
-                  <li><a href="/address" className="text-sm text-muted transition hover:text-espresso">My Address</a></li>
+                  <li><a href="/profile" className="text-sm text-muted transition hover:text-espresso">{t("footer.profile")}</a></li>
+                  <li><a href="/orders" className="text-sm text-muted transition hover:text-espresso">{t("footer.myOrders")}</a></li>
+                  <li><a href="/address" className="text-sm text-muted transition hover:text-espresso">{t("footer.myAddress")}</a></li>
                 </ul>
               </div>
 
               <div>
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-espresso">
-                  Contact
+                  {t("footer.contact")}
                 </h3>
                 <ul className="mt-4 space-y-3">
                   <li><a href="tel:+85592916500" className="text-sm text-muted transition hover:text-espresso">+855 92 916 500</a></li>
@@ -562,10 +575,10 @@ function Home() {
 
               <div>
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-espresso">
-                  Address
+                  {t("footer.address")}
                 </h3>
                 <p className="mt-4 text-sm leading-6 text-muted">
-                  Phnom Penh, Cambodia
+                  {t("footer.addressValue")}
                 </p>
               </div>
             </div>
@@ -575,10 +588,10 @@ function Home() {
         <div className="border-t border-line">
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 px-5 py-6 sm:flex-row sm:items-center sm:px-8 lg:px-10">
             <p className="text-sm text-muted">
-              © {new Date().getFullYear()} Chiro. All rights reserved.
+              © {new Date().getFullYear()} Chiro. {t("footer.rights")}
             </p>
             <p className="text-xs text-muted/70">
-              Made with care for someone special.
+              {t("footer.madeWith")}
             </p>
           </div>
         </div>

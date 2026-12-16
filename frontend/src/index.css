@@ -17,3 +17,10 @@ body {
   color: var(--color-espresso);
   font-family: var(--font-sans);
 }
+html[lang="km"] .tracking-\[0\.3em\],
+html[lang="km"] .tracking-\[0\.2em\],
+html[lang="km"] .tracking-\[0\.35em\],
+html[lang="km"] .tracking-\[0\.18em\] {
+  letter-spacing: normal;
+  text-transform: none;
+}

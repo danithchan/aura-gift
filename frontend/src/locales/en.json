@@ -17,5 +17,34 @@
     "shopAllGifts": "Shop all gifts",
     "freeDelivery": "Free delivery",
     "onOrdersOver": "On orders over"
+  },
+  "home": {
+    "eyebrow": "Every Gift Begins with Love.",
+    "popularGifts": "Popular Gifts",
+    "tagline": "Little treasures, lovingly chosen to bring the biggest smiles.",
+    "showingResults": "Showing results for",
+    "clearFilters": "Clear filters",
+    "loadErrorTitle": "We couldn’t load the gifts",
+    "loadErrorText": "Please check your connection and try again.",
+    "tryAgain": "Try again",
+    "noGiftsTitle": "No gifts found",
+    "noGiftsText": "Try another search or category.",
+    "showAll": "Show all gifts"
+  },
+  "footer": {
+    "tagline": "Sharing Love and Creating Memories >.<",
+    "pages": "Pages",
+    "home": "Home",
+    "allProducts": "All Products",
+    "promotions": "Promotions",
+    "account": "Account",
+    "profile": "Profile",
+    "myOrders": "My Orders",
+    "myAddress": "My Address",
+    "contact": "Contact",
+    "address": "Address",
+    "addressValue": "Phnom Penh, Cambodia",
+    "rights": "All rights reserved.",
+    "madeWith": "Made with care for someone special."
   }
 }

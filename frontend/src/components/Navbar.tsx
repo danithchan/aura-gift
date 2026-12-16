@@ -17,7 +17,10 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useFavorite } from "../context/FavoriteContext";
 import { getCategories, type Category } from "../api/category.api";
+import { translateCategory } from "../utils/category";
 import { useTranslation } from "react-i18next";
+import LanguageDropdown from "./LanguageDropdown";
+import LanguageSwitch from "./LanguageSwitch";
 
 const POPULAR_SEARCHES = [
   "Birthday",
@@ -29,9 +32,8 @@ const POPULAR_SEARCHES = [
 
 function Navbar() {
   const { t, i18n } = useTranslation();
-  const isKm = i18n.language === "km";
+  const isKm = i18n.language?.startsWith("km") ?? false;
 
-  const toggleLanguage = () => i18n.changeLanguage(isKm ? "en" : "km");
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isShopOpen, setIsShopOpen] = useState(false);
   const [isMobileShopOpen, setIsMobileShopOpen] = useState(false);
@@ -74,6 +76,14 @@ function Navbar() {
   useEffect(() => {
     void ensureCartLoaded().catch(() => undefined);
   }, [ensureCartLoaded]);
+
+  // Close menus when the page changes
+  useEffect(() => {
+    setIsMobileOpen(false);
+    setIsShopOpen(false);
+    setIsProfileOpen(false);
+    setIsSearchOpen(false);
+  }, [location.pathname]);
 
   // ==========================================
   // HELPERS
@@ -196,7 +206,7 @@ function Navbar() {
   };
 
   const pillClass = (active: boolean) =>
-    `rounded-full px-5 py-2.5 text-sm font-medium transition-colors duration-300 ${
+    `whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-medium transition-colors duration-300 ${
       active ? "bg-espresso text-cream" : "text-espresso hover:bg-cream-deep"
     }`;
 
@@ -229,7 +239,12 @@ function Navbar() {
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
         <div className="grid h-20 grid-cols-[1fr_auto_1fr] items-center">
           {/* LEFT */}
-          <div className="flex items-center gap-1 md:justify-end md:gap-2">
+          <div className="flex items-center gap-1 md:justify-between md:gap-2">
+            {/* Desktop language (far left) */}
+            <div className="hidden md:block">
+              <LanguageDropdown />
+            </div>
+
             {/* Mobile: menu + search */}
             <button
               type="button"
@@ -325,15 +340,6 @@ function Navbar() {
 
             {/* Icons */}
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={toggleLanguage}
-                aria-label="Change language"
-                className="hidden h-10 items-center rounded-full px-3 text-xs font-semibold text-espresso transition-colors hover:bg-cream-deep md:flex"
-              >
-                {isKm ? "EN" : "ខ្មែរ"}
-              </button>
-
               {/* Desktop search */}
               <button
                 type="button"
@@ -369,15 +375,6 @@ function Navbar() {
                 )}
               </Link>
 
-              {/* Mobile account icon */}
-              <Link
-                to={user ? "/profile" : "/login"}
-                aria-label="Account"
-                className={`${iconButtonClass} md:hidden`}
-              >
-                <User size={20} strokeWidth={1.6} />
-              </Link>
-
               {/* Cart */}
               <Link
                 to="/cart"
@@ -388,6 +385,15 @@ function Navbar() {
                 {cartCount > 0 && (
                   <span className={badgeClass}>{cartCount}</span>
                 )}
+              </Link>
+
+              {/* Mobile account icon */}
+              <Link
+                to={user ? "/profile" : "/login"}
+                aria-label="Account"
+                className={`${iconButtonClass} md:hidden`}
+              >
+                <User size={20} strokeWidth={1.6} />
               </Link>
 
               {/* Desktop: Login pill OR account dropdown */}
@@ -445,7 +451,7 @@ function Navbar() {
                   <Link
                     to="/login"
                     onClick={closeAll}
-                    className="rounded-full bg-espresso px-6 py-2.5 text-sm font-medium text-cream transition hover:opacity-85"
+                    className="whitespace-nowrap rounded-full bg-espresso px-5 py-2.5 text-sm font-medium text-cream transition hover:opacity-85"
                   >
                     {t("nav.login")}
                   </Link>
@@ -460,52 +466,71 @@ function Navbar() {
           SHOP DROPDOWN (desktop)
       ================================================= */}
       {isShopOpen && (
-        <div className="absolute inset-x-0 top-full z-60 hidden border-y border-line bg-cream shadow-[0_18px_40px_rgba(52,31,26,0.12)] md:block">
-          <div className="mx-auto grid max-w-7xl gap-10 px-8 py-9 lg:grid-cols-[1.6fr_1fr] lg:px-10">
-            {/* Categories */}
+        <div className="absolute inset-x-0 top-full z-60 hidden border-y border-line bg-cream shadow-[0_24px_60px_rgba(52,31,26,0.15)] md:block">
+          <div className="mx-auto grid max-w-7xl gap-12 px-10 py-12 lg:grid-cols-[1.8fr_1fr] lg:px-12">
+            {/* LEFT — Categories */}
             <div>
-              <p className="mb-4 text-[11px] uppercase tracking-[0.3em] text-muted">
+              <p className="mb-6 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.35em] text-muted">
+                <span className="h-px w-8 bg-espresso/40" />
                 {t("nav.shopByOccasion")}
               </p>
 
-              <div className="grid grid-cols-2 gap-x-10">
+              <div className="grid grid-cols-2 gap-x-12 gap-y-1">
                 {categories.map((category) => (
                   <button
                     key={category.id}
                     type="button"
                     onClick={() => goToCategory(category.id)}
-                    className="border-b border-line py-3.5 text-left font-serif text-2xl text-espresso transition-opacity hover:opacity-60"
+                    className="group flex items-center justify-between border-b border-line py-4 text-left transition-all duration-300 hover:border-espresso/40"
                   >
-                    {category.name}
+                    <span className="font-serif text-xl text-espresso transition-all duration-300 group-hover:translate-x-1 group-hover:text-espresso/70">
+                      {translateCategory(category.name, isKm)}
+                    </span>
+                    <ArrowRight
+                      size={16}
+                      strokeWidth={1.8}
+                      className="text-espresso/0 transition-all duration-300 group-hover:text-espresso/50"
+                    />
                   </button>
                 ))}
-
-                <button
-                  type="button"
-                  onClick={() => goToCategory(null)}
-                  className="flex items-center gap-2 border-b border-line py-3.5 text-left font-serif text-2xl text-espresso transition-opacity hover:opacity-60"
-                >
-                  {t("nav.allProducts")}
-                  <ArrowRight size={20} strokeWidth={1.5} />
-                </button>
               </div>
+
+              {/* All products button */}
+              <button
+                type="button"
+                onClick={() => goToCategory(null)}
+                className="group mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3 text-sm font-medium text-cream transition duration-300 hover:gap-3 hover:opacity-90"
+              >
+                {t("nav.allProducts")}
+                <ArrowRight size={16} strokeWidth={2} />
+              </button>
             </div>
 
-            {/* Free delivery card */}
-            <div className="flex flex-col justify-between rounded-3xl bg-espresso p-8">
-              <p className="text-[11px] uppercase tracking-[0.3em] text-cream/70">
-                {t("nav.freeDelivery")}
-              </p>
+            {/* RIGHT — Free delivery card */}
+            <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-espresso p-9">
+              {/* Decorative circles */}
+              <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-cream/5" />
+              <div className="absolute -bottom-16 -right-6 h-48 w-48 rounded-full bg-cream/5" />
 
-              <p className="mt-6 font-serif text-[40px] italic text-cream">
-                {t("nav.onOrdersOver")}{" "}
-                <span className="font-sans font-extralight">50$</span>
-              </p>
+              <div className="relative">
+                <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-cream">
+                  <ShoppingBag size={14} strokeWidth={1.8} />
+                  {t("nav.freeDelivery")}
+                </p>
+
+                <p className="mt-6 font-serif text-3xl leading-tight text-cream">
+                  {t("nav.onOrdersOver")}
+                </p>
+
+                <p className="mt-8 mask-linear-from-neutral text-6xl font-medium italic text-cream">
+                  50$
+                </p>
+              </div>
 
               <button
                 type="button"
                 onClick={() => goToCategory(null)}
-                className="mt-8 self-start rounded-full bg-winter px-6 py-3 text-sm font-medium text-espresso transition hover:opacity-85"
+                className="relative mt-10 self-start rounded-full bg-winter px-7 py-3.5 text-sm font-medium text-espresso shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-winter"
               >
                 {t("nav.shopAllGifts")}
               </button>
@@ -538,7 +563,7 @@ function Navbar() {
                 type="text"
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
-                placeholder="Search for gifts..."
+                placeholder={t("nav.searchPlaceholder")}
                 className="w-full rounded-full border border-line bg-white py-4 pl-13 pr-16 text-sm text-espresso outline-none transition placeholder:text-muted/60 focus:border-espresso"
               />
 
@@ -608,7 +633,7 @@ function Navbar() {
                     onClick={() => goToCategory(category.id)}
                     className={menuItemClass}
                   >
-                    {category.name}
+                    {translateCategory(category.name, isKm)}
                   </button>
                 ))}
 
@@ -642,14 +667,6 @@ function Navbar() {
               {t("nav.contact")}
             </button>
 
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className={menuItemClass}
-            >
-              {isKm ? "English" : "ភាសាខ្មែរ"}
-            </button>
-
             <Link
               to="/favorites"
               onClick={closeAll}
@@ -667,6 +684,11 @@ function Navbar() {
               )}
             </Link>
 
+            {/* Mobile language switch */}
+            <div className="px-1 py-2">
+              <LanguageSwitch />
+            </div>
+
             <div className="my-2 border-t border-line" />
 
             {user ? (
@@ -674,8 +696,6 @@ function Navbar() {
                 <p className="truncate px-4 py-2 text-xs uppercase tracking-[0.18em] text-muted">
                   {user.name}
                 </p>
-
-               
 
                 <Link
                   to="/my-orders"
@@ -696,15 +716,13 @@ function Navbar() {
                 </button>
               </>
             ) : (
-              <>
-                <Link
-                  to="/register"
-                  onClick={closeAll}
-                  className="mt-1 rounded-full bg-espresso px-4 py-3.5 text-center text-sm font-medium text-cream"
-                >
-                  {t("nav.createAccount")}
-                </Link>
-              </>
+              <Link
+                to="/register"
+                onClick={closeAll}
+                className="mt-1 rounded-full bg-espresso px-4 py-3.5 text-center text-sm font-medium text-cream"
+              >
+                {t("nav.createAccount")}
+              </Link>
             )}
           </div>
         </div>
