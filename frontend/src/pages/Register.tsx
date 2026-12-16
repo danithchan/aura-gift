@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -16,6 +17,7 @@ import { useAuth } from "../context/AuthContext";
 import { login, register } from "../api/auth.api";
 import { useToast } from "../context/ToastContext";
 function Register() {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,12 +31,12 @@ const { showToast } = useToast();
   e.preventDefault();
 
   if (!name || !email || !password) {
-    showToast("Please fill in all fields.", "error");
+    showToast(t("auth.register.toastFillFields"), "error");
     return;
   }
 
   if (password.length < 6) {
-    showToast("Password must be at least 6 characters.", "error");
+    showToast(t("auth.register.toastPasswordLength"), "error");
     return;
   }
 
@@ -48,13 +50,13 @@ const { showToast } = useToast();
 
     loginUser(data.token, data.user);
 
-    showToast("Account created successfully.");
+    showToast(t("auth.register.toastSuccess"));
     navigate("/", { replace: true });
   } catch (error: any) {
     console.error("Register error:", error);
     showToast(
       error?.response?.data?.message ||
-        "Registration failed. Please try again.",
+        t("auth.register.toastFailed"),
       "error"
     );
   } finally {
@@ -71,7 +73,7 @@ const { showToast } = useToast();
             className="flex items-center gap-2 text-sm text-muted transition hover:text-espresso"
           >
             <ArrowLeft size={16} strokeWidth={1.5} />
-            Back to shop
+            {t("auth.register.backToShop")}
           </Link>
 
           <Link to="/" className="font-serif text-2xl">
@@ -98,18 +100,17 @@ const { showToast } = useToast();
               </div>
 
               <p className="mt-8 text-[10px] uppercase tracking-[0.3em] text-cream/60">
-                Welcome to chiro shop
+                {t("auth.register.welcomeBadge")}
               </p>
 
               <h1 className="mt-4 max-w-md font-serif text-5xl leading-tight">
-                Create your account,
+                {t("auth.register.title")}
                 <br />
-                start gifting.
+                {t("auth.register.title2")}
               </h1>
 
               <p className="mt-6 max-w-sm text-sm leading-7 text-cream/70">
-                Join chiro shop and discover beautiful gifts carefully chosen
-                for birthdays, anniversaries, and every special moment.
+                {t("auth.register.subtitle")}
               </p>
             </div>
 
@@ -117,7 +118,7 @@ const { showToast } = useToast();
               <div className="h-px w-full bg-cream/20" />
 
               <p className="mt-5 text-xs text-cream/60">
-                Make every moment a little more special.
+                {t("auth.register.footerNote")}
               </p>
             </div>
           </div>
@@ -128,16 +129,15 @@ const { showToast } = useToast();
               {/* Title */}
               <div>
                 <p className="text-[10px] uppercase tracking-[0.3em] text-muted">
-                  Your account
+                  {t("auth.register.yourAccount")}
                 </p>
 
                 <h2 className="mt-3 font-serif text-4xl sm:text-5xl">
-                  Create account
+                  {t("auth.register.heading")}
                 </h2>
 
                 <p className="mt-4 text-sm leading-6 text-muted">
-                  Create your chiro account and start discovering something
-                  special.
+                  {t("auth.register.description")}
                 </p>
               </div>
 
@@ -149,7 +149,7 @@ const { showToast } = useToast();
                     htmlFor="name"
                     className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-espresso/70"
                   >
-                    Name
+                    {t("auth.register.name")}
                   </label>
 
                   <div className="relative">
@@ -164,7 +164,7 @@ const { showToast } = useToast();
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Enter your name"
+                      placeholder={t("auth.register.namePlaceholder")}
                       className="w-full rounded-2xl border border-line bg-cream py-3.5 pl-11 pr-4 text-sm text-espresso outline-none transition placeholder:text-muted/60 focus:border-espresso focus:bg-white"
                     />
                   </div>
@@ -176,7 +176,7 @@ const { showToast } = useToast();
                     htmlFor="email"
                     className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-espresso/70"
                   >
-                    Email
+                    {t("auth.register.email")}
                   </label>
 
                   <div className="relative">
@@ -191,7 +191,7 @@ const { showToast } = useToast();
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Enter your email"
+                      placeholder={t("auth.register.emailPlaceholder")}
                       className="w-full rounded-2xl border border-line bg-cream py-3.5 pl-11 pr-4 text-sm text-espresso outline-none transition placeholder:text-muted/60 focus:border-espresso focus:bg-white"
                     />
                   </div>
@@ -203,7 +203,7 @@ const { showToast } = useToast();
                     htmlFor="password"
                     className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-espresso/70"
                   >
-                    Password
+                    {t("auth.register.password")}
                   </label>
 
                   <div className="relative">
@@ -218,14 +218,14 @@ const { showToast } = useToast();
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
+                      placeholder={t("auth.register.passwordPlaceholder")}
                       className="w-full rounded-2xl border border-line bg-cream py-3.5 pl-11 pr-12 text-sm text-espresso outline-none transition placeholder:text-muted/60 focus:border-espresso focus:bg-white"
                     />
 
                     <button
                       type="button"
                       onClick={() => setShowPassword((visible) => !visible)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? t("auth.register.hidePassword") : t("auth.register.showPassword")}
                       aria-pressed={showPassword}
                       disabled={loading}
                       className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted transition hover:bg-winter hover:text-espresso disabled:cursor-not-allowed disabled:opacity-50"
@@ -235,7 +235,7 @@ const { showToast } = useToast();
                   </div>
 
                   <p className="mt-2 text-xs text-muted">
-                    Use at least 6 characters.
+                    {t("auth.register.passwordHint")}
                   </p>
                 </div>
 
@@ -246,7 +246,7 @@ const { showToast } = useToast();
                   className="group flex w-full items-center justify-between rounded-full bg-espresso px-5 py-4 text-sm font-medium text-cream transition hover:bg-winter hover:text-espresso disabled:cursor-not-allowed disabled:bg-espresso/30 disabled:hover:text-cream"
                 >
                   <span>
-                    {loading ? "Creating account..." : "Create Account"}
+                    {loading ? t("auth.register.creatingAccount") : t("auth.register.createAccountBtn")}
                   </span>
 
                   <ArrowRight
@@ -260,22 +260,21 @@ const { showToast } = useToast();
               {/* Login Link */}
               <div className="mt-8 border-t border-line pt-6 text-center">
                 <p className="text-sm text-muted">
-                  Already have an account?
+                  {t("auth.register.hasAccount")}
                 </p>
 
                 <Link
                   to="/login"
                   className="mt-2 inline-block text-sm font-medium text-espresso underline decoration-espresso/30 underline-offset-4 transition hover:decoration-espresso"
                 >
-                  Sign in
+                  {t("auth.register.signIn")}
                 </Link>
               </div>
 
               {/* Bottom Message */}
               <div className="mt-8 rounded-2xl bg-winter/40 px-5 py-4">
                 <p className="text-center text-xs leading-5 text-muted">
-                  Create your account to keep your orders and shopping
-                  experience organized.
+                  {t("auth.register.helpNote")}
                 </p>
               </div>
             </div>

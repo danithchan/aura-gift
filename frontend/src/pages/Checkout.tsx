@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import {
   AlertCircle,
@@ -120,7 +121,8 @@ const inputClass = (hasError: boolean) =>
 // CHECKOUT PAGE
 // =====================================================
 
-const Checkout = () => {
+  const Checkout = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { ensureCartLoaded, refreshCart } = useCart();
 
@@ -253,30 +255,30 @@ const Checkout = () => {
     const cleanAddress = shippingAddress.trim();
 
     if (!cleanPhone) {
-      errors.phone = "Please enter your phone number.";
+      errors.phone = t("checkout.toastEnterPhone");
     } else if (!/^\+?[0-9\s-]+$/.test(cleanPhone)) {
-      errors.phone = "Phone number can only contain digits, spaces and +.";
+      errors.phone = t("checkout.toastPhoneDigits");
     } else if (countDigits(cleanPhone) < 8 || countDigits(cleanPhone) > 15) {
-      errors.phone = "Please enter a valid phone number (8–15 digits).";
+      errors.phone = t("checkout.toastPhoneValid");
     }
 
     if (deliveryArea === "PROVINCE" && !province) {
-      errors.province = "Please select your province.";
+      errors.province = t("checkout.toastSelectProvince");
     }
 
     if (!cleanAddress) {
-      errors.address = "Please enter your shipping address.";
+      errors.address = t("checkout.toastEnterAddress");
     } else if (cleanAddress.length < 5) {
-      errors.address = "Address must be at least 5 characters.";
+      errors.address = t("checkout.toastAddressLength");
     } else if (cleanAddress.length > 500) {
-      errors.address = "Address is too long (max 500 characters).";
+      errors.address = t("checkout.toastAddressLong");
     }
 
     if (deliveryArea === "PROVINCE" && paymentMethod !== "ABA") {
-      errors.payment = "Province delivery requires ABA payment.";
+      errors.payment = t("checkout.toastProvincePayment");
     } else if (paymentMethod === "ABA" && !abaConfirmed) {
       errors.payment =
-        "Please confirm that you have completed the ABA payment.";
+        t("checkout.toastAbaConfirm");
     }
 
     return errors;
@@ -290,7 +292,7 @@ const Checkout = () => {
     if (placingOrder) return;
 
     if (!cart?.items || cart.items.length === 0) {
-      setErrorMessage("Your cart is empty.");
+      setErrorMessage(t("checkout.toastCartEmpty"));
       return;
     }
 
@@ -365,7 +367,7 @@ setOrderPlaced(true);
         error?.response?.data?.message ||
           firstValidation ||
           error?.response?.data?.error ||
-          "Failed to place order. Please try again."
+          t("checkout.toastFailedOrder")
       );
     } finally {
       setPlacingOrder(false);
@@ -385,7 +387,7 @@ setOrderPlaced(true);
           <div className="flex flex-col items-center gap-3">
             <Loader2 size={28} className="animate-spin text-espresso/60" />
 
-            <p className="text-sm text-muted">Loading checkout...</p>
+            <p className="text-sm text-muted">{t("checkout.loading")}</p>
           </div>
         </div>
       </div>
@@ -411,7 +413,7 @@ setOrderPlaced(true);
               />
             </div>
 
-            <h1 className="font-serif text-3xl">Something went wrong</h1>
+            <h1 className="font-serif text-3xl">{t("checkout.somethingWentWrong")}</h1>
 
             <p className="mt-3 text-sm text-muted">{loadError}</p>
 
@@ -421,7 +423,7 @@ setOrderPlaced(true);
               className="mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-medium text-cream transition hover:bg-winter"
             >
               <RefreshCw size={16} />
-              Try again
+              {t("checkout.tryAgain")}
             </button>
           </div>
         </main>
@@ -445,22 +447,22 @@ setOrderPlaced(true);
             </div>
 
             <p className="text-[10px] uppercase tracking-[0.3em] text-muted">
-              Order confirmed
+              {t("checkout.orderConfirmed")}
             </p>
 
-            <h1 className="mt-3 font-serif text-4xl">Thank you</h1>
+            <h1 className="mt-3 font-serif text-4xl">{t("checkout.thankYou")}</h1>
 
             {orderId && (
               <p className="mt-3 text-sm text-muted">
-                Order number{" "}
+                {t("checkout.orderNumber")}{" "}
                 <span className="font-medium text-espresso">#{orderId}</span>
               </p>
             )}
 
             <p className="mt-4 text-sm leading-6 text-muted">
-              We have received your order and will contact you on{" "}
+              {t("checkout.orderSuccessText")}{" "}
               <span className="font-medium text-espresso">{phone.trim()}</span>{" "}
-              to confirm delivery.
+              {t("checkout.confirmDelivery")}
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
@@ -468,7 +470,7 @@ setOrderPlaced(true);
                 to="/"
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-medium text-cream transition hover:opacity-85"
               >
-                Continue shopping
+                {t("checkout.continueShopping")}
                 <ArrowRight size={16} />
               </Link>
 
@@ -477,7 +479,7 @@ setOrderPlaced(true);
                 to="/my-orders"
                 className="inline-flex items-center justify-center rounded-full border border-line px-6 py-3.5 text-sm font-medium transition hover:bg-cream-deep"
               >
-                View my orders
+                {t("checkout.viewMyOrders")}
               </Link>
             </div>
           </div>
@@ -505,17 +507,17 @@ setOrderPlaced(true);
               />
             </div>
 
-            <h1 className="font-serif text-3xl">Your cart is empty</h1>
+            <h1 className="font-serif text-3xl">{t("checkout.emptyTitle")}</h1>
 
             <p className="mt-3 text-sm text-muted">
-              Add some beautiful gifts before checking out.
+              {t("checkout.emptyText")}
             </p>
 
             <Link
               to="/"
               className="mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-medium text-cream transition hover:opacity-85"
             >
-              Continue shopping
+              {t("checkout.continueShopping")}
               <ArrowRight size={16} />
             </Link>
           </div>
@@ -588,17 +590,17 @@ setOrderPlaced(true);
             className="mb-6 inline-flex items-center gap-2 text-sm text-muted transition hover:text-espresso"
           >
             <ArrowLeft size={16} strokeWidth={1.5} />
-            Back to cart
+            {t("checkout.backToCart")}
           </Link>
 
           <p className="text-[10px] uppercase tracking-[0.3em] text-muted">
-            Almost there
+            {t("checkout.almostThere")}
           </p>
 
-          <h1 className="mt-3 font-serif text-4xl sm:text-5xl">Checkout</h1>
+          <h1 className="mt-3 font-serif text-4xl sm:text-5xl">{t("checkout.title")}</h1>
 
           <p className="mt-3 text-sm text-muted">
-            Complete your details to place your order.
+            {t("checkout.subtitle")}
           </p>
         </div>
 
@@ -613,11 +615,11 @@ setOrderPlaced(true);
             <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
               <div className="mb-7">
                 <p className="text-[10px] uppercase tracking-[0.3em] text-muted">
-                  Step 1
+                  {t("checkout.step1")}
                 </p>
 
                 <h2 className="mt-2 font-serif text-2xl">
-                  Shipping information
+                  {t("checkout.shippingInfo")}
                 </h2>
               </div>
 
@@ -626,7 +628,7 @@ setOrderPlaced(true);
 
                 <div>
                   <p className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-espresso/70">
-                    Delivery area
+                    {t("checkout.deliveryArea")}
                   </p>
 
                   <div
@@ -636,8 +638,8 @@ setOrderPlaced(true);
                   >
                     {(
                       [
-                        { key: "PHNOM_PENH", label: "Phnom Penh" },
-                        { key: "PROVINCE", label: "Province" },
+                        { key: "PHNOM_PENH", label: t("checkout.phnomPenh") },
+                        { key: "PROVINCE", label: t("checkout.province") },
                       ] as const
                     ).map(({ key, label }) => {
                       const selected = deliveryArea === key;
@@ -682,7 +684,7 @@ setOrderPlaced(true);
                             : "border-line focus:border-espresso"
                         }`}
                       >
-                        <option value="">Select your province</option>
+                        <option value="">{t("checkout.selectProvince")}</option>
 
                         {PROVINCES.map((p) => (
                           <option key={p} value={p}>
@@ -707,7 +709,7 @@ setOrderPlaced(true);
                     htmlFor="phone"
                     className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-espresso/70"
                   >
-                    Phone number
+                    {t("checkout.phoneNumber")}
                   </label>
 
                   <div className="relative">
@@ -730,7 +732,7 @@ setOrderPlaced(true);
                           phone: undefined,
                         }));
                       }}
-                      placeholder="012 345 678"
+                      placeholder={t("checkout.phonePlaceholder")}
                       disabled={placingOrder}
                       aria-invalid={Boolean(fieldErrors.phone)}
                       aria-describedby="phone-help"
@@ -745,7 +747,7 @@ setOrderPlaced(true);
                     }`}
                   >
                     {fieldErrors.phone ||
-                      "We will call this number to confirm your delivery."}
+                      t("checkout.phoneHelp")}
                   </p>
                 </div>
 
@@ -756,7 +758,7 @@ setOrderPlaced(true);
                     htmlFor="shippingAddress"
                     className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-espresso/70"
                   >
-                    Shipping address
+                    {t("checkout.shippingAddress")}
                   </label>
 
                   <div className="relative">
@@ -776,7 +778,7 @@ setOrderPlaced(true);
                           address: undefined,
                         }));
                       }}
-                      placeholder="House no., street, sangkat, khan, city"
+                      placeholder={t("checkout.addressPlaceholder")}
                       rows={4}
                       maxLength={500}
                       disabled={placingOrder}
@@ -796,7 +798,7 @@ setOrderPlaced(true);
                       }`}
                     >
                       {fieldErrors.address ||
-                        "Include enough details so our driver can find you easily."}
+                        t("checkout.addressHelp")}
                     </p>
 
                     <span className="shrink-0 text-xs text-muted/70">
@@ -816,10 +818,10 @@ setOrderPlaced(true);
             >
               <div className="mb-7">
                 <p className="text-[10px] uppercase tracking-[0.3em] text-muted">
-                  Step 2
+                  {t("checkout.step2")}
                 </p>
 
-                <h2 className="mt-2 font-serif text-2xl">Payment method</h2>
+                <h2 className="mt-2 font-serif text-2xl">{t("checkout.paymentMethod")}</h2>
               </div>
 
               <div
@@ -831,14 +833,14 @@ setOrderPlaced(true);
                   [
                     {
                       key: "COD" as const,
-                      title: "Cash on delivery",
-                      desc: "Pay when your order arrives.",
+                      title: t("checkout.codTitle"),
+                      desc: t("checkout.codDesc"),
                       icon: Package,
                     },
                     {
                       key: "ABA" as const,
-                      title: "ABA QR",
-                      desc: "Pay with ABA Mobile before placing your order.",
+                      title: t("checkout.abaTitle"),
+                      desc: t("checkout.abaDesc"),
                       icon: QrCode,
                     },
                   ] as const
@@ -883,7 +885,7 @@ setOrderPlaced(true);
 
                             <p className="mt-0.5 text-xs text-muted">
                               {locked
-                                ? "Only available for Phnom Penh delivery."
+                                ? t("checkout.codProvinceNote")
                                 : desc}
                             </p>
                           </div>
@@ -908,8 +910,7 @@ setOrderPlaced(true);
 
               {deliveryArea === "PROVINCE" && (
                 <p className="mt-3 text-xs leading-5 text-muted">
-                  For provincial delivery, please pay with ABA before placing
-                  your order.
+                  {t("checkout.provincePaymentNote")}
                 </p>
               )}
 
@@ -918,17 +919,16 @@ setOrderPlaced(true);
               {paymentMethod === "ABA" && (
                 <div className="mt-5 rounded-2xl bg-winter/60 p-5 sm:p-6">
                   <div className="text-center">
-                    <p className="font-serif text-xl">Scan to pay</p>
+                    <p className="font-serif text-xl">{t("checkout.scanToPay")}</p>
 
                     <p className="mt-1 text-xs text-muted">
-                      Open ABA Mobile and scan the QR code below.
+                      {t("checkout.abaInstructions")}
                     </p>
 
                     <div className="mx-auto mt-5 flex h-60 w-60 items-center justify-center rounded-2xl border border-line bg-white p-4">
                       {qrFailed ? (
                         <p className="text-xs leading-5 text-muted">
-                          QR code is unavailable right now. Please contact us
-                          to complete your payment.
+                          {t("checkout.qrUnavailable")}
                         </p>
                       ) : (
                         <img
@@ -942,7 +942,7 @@ setOrderPlaced(true);
 
                     <div className="mx-auto mt-5 max-w-xs rounded-2xl bg-white px-4 py-3">
                       <p className="text-[10px] uppercase tracking-[0.2em] text-muted">
-                        Amount to pay
+                        {t("checkout.amountToPay")}
                       </p>
 
                       <p className="mt-1 font-serif text-3xl">
@@ -967,7 +967,7 @@ setOrderPlaced(true);
                     />
 
                     <span className="text-sm leading-5 text-espresso/70">
-                      I have completed the ABA payment of{" "}
+                      {t("checkout.abaConfirmCheckbox")}{" "}
                       <span className="font-medium text-espresso">
                         {money(total)}
                       </span>
@@ -994,14 +994,14 @@ setOrderPlaced(true);
               <div className="mb-6 flex items-end justify-between">
                 <div>
                   <p className="text-[10px] uppercase tracking-[0.3em] text-muted">
-                    Your order
+                    {t("checkout.yourOrder")}
                   </p>
 
-                  <h2 className="mt-2 font-serif text-2xl">Summary</h2>
+                  <h2 className="mt-2 font-serif text-2xl">{t("checkout.summary")}</h2>
                 </div>
 
                 <span className="rounded-full bg-winter/60 px-3 py-1 text-xs font-medium text-espresso/70">
-                  {itemCount} {itemCount === 1 ? "item" : "items"}
+                  {itemCount} {itemCount === 1 ? t("cart.item") : t("cart.items")}
                 </span>
               </div>
 
@@ -1071,7 +1071,7 @@ setOrderPlaced(true);
 
               <div className="space-y-3 text-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-muted">Subtotal</span>
+                  <span className="text-muted">{t("cart.subtotal")}</span>
 
                   <span className="font-medium">
                     {money(originalSubtotal)}
@@ -1082,7 +1082,7 @@ setOrderPlaced(true);
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5 text-muted">
                       <Tag size={14} />
-                      Discount
+                      {t("cart.discount")}
                     </span>
 
                     <span className="font-medium text-espresso">
@@ -1092,10 +1092,10 @@ setOrderPlaced(true);
                 )}
 
                 <div className="flex items-center justify-between">
-                  <span className="text-muted">Shipping</span>
+                  <span className="text-muted">{t("cart.shipping")}</span>
 
                                    <span className="font-medium">
-                    {shippingFee === 0 ? "Free" : money(shippingFee)}
+                    {shippingFee === 0 ? t("checkout.free") : money(shippingFee)}
                   </span>
                 </div>
               </div>
@@ -1104,7 +1104,7 @@ setOrderPlaced(true);
 
               <div className="flex items-end justify-between">
                 <span className="text-sm font-medium uppercase tracking-[0.15em] text-espresso/70">
-                  Total
+                  {t("cart.total")}
                 </span>
 
                 <span className="font-serif text-4xl">{money(total)}</span>
@@ -1112,20 +1112,20 @@ setOrderPlaced(true);
 
               <div className="mt-5 space-y-2 rounded-2xl bg-winter/60 px-4 py-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted">Delivery</span>
+                  <span className="text-xs text-muted">{t("checkout.delivery")}</span>
 
                   <span className="text-xs font-semibold">
                     {deliveryArea === "PHNOM_PENH"
-                      ? "Phnom Penh"
-                      : province || "Province"}
+                      ? t("checkout.phnomPenh")
+                      : province || t("checkout.province")}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted">Payment</span>
+                  <span className="text-xs text-muted">{t("checkout.payment")}</span>
 
                   <span className="text-xs font-semibold">
-                    {paymentMethod === "COD" ? "Cash on delivery" : "ABA QR"}
+                    {paymentMethod === "COD" ? t("checkout.codTitle") : t("checkout.abaTitle")}
                   </span>
                 </div>
               </div>
@@ -1139,7 +1139,7 @@ setOrderPlaced(true);
                 className="group mt-6 hidden w-full items-center justify-between rounded-full bg-espresso px-6 py-4 text-sm font-medium text-cream transition hover:opacity-85 disabled:cursor-not-allowed disabled:bg-espresso/30 lg:flex"
               >
                 <span>
-                  {placingOrder ? "Placing order..." : "Place order"}
+                  {placingOrder ? t("checkout.placingOrder") : t("checkout.placeOrder")}
                 </span>
 
                 {placingOrder ? (
@@ -1154,8 +1154,7 @@ setOrderPlaced(true);
               </button>
 
               <p className="mt-5 text-center text-xs leading-5 text-muted">
-                By placing this order, you confirm that your shipping
-                information is correct.
+                {t("checkout.confirmNotice")}
               </p>
             </div>
           </aside>
@@ -1173,7 +1172,7 @@ setOrderPlaced(true);
         <div className="mx-auto flex max-w-xl items-center gap-4">
           <div className="shrink-0">
             <p className="text-[10px] uppercase tracking-[0.2em] text-muted">
-              Total
+              {t("cart.total")}
             </p>
 
             <p className="font-serif text-2xl leading-none">{money(total)}</p>
@@ -1188,11 +1187,11 @@ setOrderPlaced(true);
             {placingOrder ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                Placing order...
+                {t("checkout.placingOrder")}
               </>
             ) : (
               <>
-                Place order
+                {t("checkout.placeOrder")}
                 <ArrowRight size={16} />
               </>
             )}

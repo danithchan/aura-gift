@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import axios from "axios";
 import {
   ArrowLeft,
@@ -41,6 +42,7 @@ const clearCustomerSession = () => {
 };
 
 function Cart() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const { ensureCartLoaded, refreshCart } = useCart();
@@ -69,7 +71,7 @@ const { showToast } = useToast();
 
     setCart(null);
     setLoadError(
-      getApiErrorMessage(error, "Failed to load your cart. Please try again.")
+      getApiErrorMessage(error, t("cart.unableToLoad"))
     );
   }, [navigate]);
 
@@ -206,7 +208,7 @@ const { showToast } = useToast();
         return;
       }
 
-      showToast(getApiErrorMessage(error, "Failed to update cart."), "error");
+      showToast(getApiErrorMessage(error, t("cart.unableToLoad")), "error");
     } finally {
       setUpdatingProductId(null);
     }
@@ -247,7 +249,7 @@ const { showToast } = useToast();
     }
 
     const confirmed = window.confirm(
-      "Are you sure you want to clear your cart?"
+      t("cart.clearCart")
     );
 
     if (!confirmed) {
@@ -292,7 +294,7 @@ const { showToast } = useToast();
               />
 
               <span className="text-sm">
-                Loading your cart...
+                {t("cart.loading")}
               </span>
             </div>
           </div>
@@ -313,21 +315,21 @@ const { showToast } = useToast();
             />
           </div>
 
-          <h1 className="font-serif text-3xl text-espresso">
-            Unable to load your cart
-          </h1>
-          <p role="alert" className="mt-3 text-sm leading-6 text-muted">
-            {loadError}
-          </p>
+           <h1 className="font-serif text-3xl text-espresso">
+             {t("cart.unableToLoad")}
+           </h1>
+           <p role="alert" className="mt-3 text-sm leading-6 text-muted">
+             {loadError}
+           </p>
 
-          <button
-            type="button"
-            onClick={loadCart}
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-medium text-cream transition hover:bg-winter hover:text-espresso"
-          >
-            <RefreshCw size={16} />
-            Try again
-          </button>
+           <button
+             type="button"
+             onClick={loadCart}
+             className="mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-medium text-cream transition hover:bg-winter hover:text-espresso"
+           >
+             <RefreshCw size={16} />
+             {t("cart.tryAgain")}
+           </button>
         </div>
       </main>
     );
@@ -338,13 +340,13 @@ const { showToast } = useToast();
       <main className="min-h-screen bg-cream px-5 py-16 sm:px-8 lg:px-10">
         <div className="mx-auto max-w-7xl">
           <div className="mb-10">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-black/50 transition hover:text-black"
-            >
-              <ArrowLeft size={14} />
-              Continue Shopping
-            </Link>
+              <Link
+               to="/"
+               className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-black/50 transition hover:text-black"
+             >
+               <ArrowLeft size={14} />
+               {t("cart.continueShopping")}
+             </Link>
           </div>
 
           <div className="flex min-h-[55vh] items-center justify-center">
@@ -357,34 +359,28 @@ const { showToast } = useToast();
                 />
               </div>
 
-              <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-black/35">
-                Your Cart
-              </p>
+               <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-black/35">
+                 {t("cart.selection")}
+               </p>
 
-              <h1 className="font-serif text-4xl tracking-[-0.03em] sm:text-5xl">
-                Your cart is{" "}
-                <span className="italic">
-                  empty
-                </span>
-              </h1>
+               <h1 className="font-serif text-4xl tracking-[-0.03em] sm:text-5xl">
+                 {t("cart.emptyTitle")}
+               </h1>
 
-              <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-black/50">
-                Looks like you haven't added
-                anything to your cart yet.
-                Discover something special for
-                yourself or someone you love.
-              </p>
+               <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-black/50">
+                 {t("cart.emptyText")}
+               </p>
 
-              <Link
-                to="/"
-                className="mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white transition-all duration-300 hover:bg-black/80 hover:shadow-lg"
-              >
-                Start Shopping
-                <ArrowLeft
-                  size={14}
-                  className="rotate-180"
-                />
-              </Link>
+               <Link
+                 to="/"
+                 className="mt-8 inline-flex items-center gap-2 rounded-full bg-espresso px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-white transition-all duration-300 hover:bg-black/80 hover:shadow-lg"
+               >
+                 {t("cart.startShopping")}
+                 <ArrowLeft
+                   size={14}
+                   className="rotate-180"
+                 />
+               </Link>
             </div>
           </div>
         </div>
@@ -399,31 +395,28 @@ const { showToast } = useToast();
         <div className="mb-10 flex flex-col gap-5 sm:mb-12 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <Link
-              to="/"
-              className="mb-6 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-black/45 transition hover:text-black"
-            >
-              <ArrowLeft size={14} />
-              Continue Shopping
-            </Link>
+               to="/"
+               className="mb-6 inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-black/45 transition hover:text-black"
+             >
+               <ArrowLeft size={14} />
+               {t("cart.continueShopping")}
+             </Link>
 
-            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-black/35">
-              Your Selection
-            </p>
+             <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-black/35">
+               {t("cart.selection")}
+             </p>
 
-            <h1 className="font-serif text-4xl tracking-[-0.04em] sm:text-5xl lg:text-6xl">
-              Shopping{" "}
-              <span className="font-normal italic">
-                Cart
-              </span>
-            </h1>
+             <h1 className="font-serif text-4xl tracking-[-0.04em] sm:text-5xl lg:text-6xl">
+               {t("cart.title")}
+             </h1>
 
-            <p className="mt-3 text-sm text-black/45">
-              {items.length}{" "}
-              {items.length === 1
-                ? "item"
-                : "items"}{" "}
-              in your cart
-            </p>
+             <p className="mt-3 text-sm text-black/45">
+               {items.length}{" "}
+               {items.length === 1
+                 ? t("cart.item")
+                 : t("cart.items")}{" "}
+               {t("cart.itemsCount")}
+             </p>
           </div>
 
           <button
@@ -441,7 +434,7 @@ const { showToast } = useToast();
               <Trash2 size={14} />
             )}
 
-            Clear Cart
+            {t("cart.clearCart")}
           </button>
         </div>
 
@@ -644,7 +637,7 @@ const { showToast } = useToast();
                         {/* Quantity */}
                         <div>
                           <p className="mb-2 text-[8px] font-semibold uppercase tracking-[0.16em] text-black/30">
-                            Quantity
+                            {t("cart.quantity")}
                           </p>
 
                           <div className="flex h-9 items-center rounded-full border border-black/10 bg-[#faf9f7]">
@@ -710,7 +703,7 @@ const { showToast } = useToast();
                         {/* Item Total */}
                         <div className="text-right">
                           <p className="mb-1 text-[8px] font-semibold uppercase tracking-[0.16em] text-black/30">
-                            Total
+                            {t("cart.total")}
                           </p>
 
                           {hasDiscount && (
@@ -743,14 +736,14 @@ const { showToast } = useToast();
               <div className="p-6 sm:p-7">
              
                 <h2 className="font-serif text-2xl tracking-[-0.02em]">
-                 Order summary
+                 {t("cart.summary")}
                 </h2>
 
                 <div className="mt-7 space-y-4">
                   {/* Original Subtotal */}
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-white/45">
-                      Subtotal
+                      {t("cart.subtotal")}
                     </span>
 
                     <span>
@@ -769,7 +762,7 @@ const { showToast } = useToast();
                           size={13}
                           strokeWidth={1.5}
                         />
-                        Discount
+                        {t("cart.discount")}
                       </span>
 
                       <span className="font-medium text-white">
@@ -784,11 +777,11 @@ const { showToast } = useToast();
                   {/* Shipping */}
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-white/45">
-                      Shipping
+                      {t("cart.shipping")}
                     </span>
 
                                        <span className="text-white/60">
-                      Calculated at checkout
+                      {t("cart.calculatedAtCheckout")}
                     </span>
                   </div>
 
@@ -796,7 +789,7 @@ const { showToast } = useToast();
                   <div className="border-t border-white/10 pt-5">
                     <div className="flex items-end justify-between gap-4">
                       <span className="text-sm font-medium">
-                        Total :
+                        {t("cart.total")} :
                       </span>
 
                       <span className="font-serif text-3xl">
@@ -815,7 +808,7 @@ const { showToast } = useToast();
                       {discountAmount.toFixed(
                         2
                       )}{" "}
-                      with your promotion
+                      {t("cart.savedPromo")}
                     </p>
                   </div>
                 )}
@@ -828,7 +821,7 @@ const { showToast } = useToast();
                   }
                   className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-black transition-all duration-300 hover:bg-white/90 hover:shadow-xl"
                 >
-                  Proceed to Checkout
+                  {t("cart.proceedToCheckout")}
 
                   <ArrowLeft
                     size={14}
@@ -842,7 +835,7 @@ const { showToast } = useToast();
                     strokeWidth={1.3}
                   />
 
-                  Secure checkout
+                  {t("cart.secureCheckout")}
                 </div>
               </div>
             </div>
@@ -860,7 +853,7 @@ const { showToast } = useToast();
 
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-[0.15em]">
-                    Free Delivery
+                    {t("cart.freeDelivery")}
                   </p>
 
                   <p className="mt-1 text-[10px] leading-5 text-black/40">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   Mail,
@@ -19,6 +20,7 @@ import {
 } from "../api/user.api";
 
 function Profile() {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -44,13 +46,13 @@ const { showToast } = useToast();
     } catch (error) {
       if (signal.aborted) return;
       console.error("Failed to load profile:", error);
-      setLoadError("Failed to load your profile. Please try again.");
+      setLoadError(t("profile.failedLoad"));
     } finally {
       if (!signal.aborted) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [t]);
 
   const startProfileLoad = useCallback(() => {
     profileLoadController.current?.abort();
@@ -84,11 +86,11 @@ const { showToast } = useToast();
       setPhone(data.phone || "");
       setAddress(data.address || "");
 
-     showToast("Profile updated successfully.");
+     showToast(t("profile.successToast"));
     } catch (error: any) {
   console.error("Failed to update profile:", error);
   showToast(
-    error?.response?.data?.message || "Failed to update profile.",
+    error?.response?.data?.message || t("profile.errorToast"),
     "error"
   );
 }
@@ -110,7 +112,7 @@ const { showToast } = useToast();
             className="transition-transform duration-300 group-hover:-translate-x-1"
           />
 
-          Back to Home
+          {t("profile.backHome")}
         </Link>
 
         {/* Profile Card */}
@@ -136,7 +138,7 @@ const { showToast } = useToast();
                 />
 
                 <p className="text-[10px] uppercase tracking-[0.3em] text-black/45">
-                  Your Account
+                  {t("profile.accountBadge")}
                 </p>
 
                 <Sparkles
@@ -147,11 +149,11 @@ const { showToast } = useToast();
               </div>
 
               <h1 className="mt-3 font-serif text-4xl sm:text-5xl">
-                My Profile
+                {t("profile.title")}
               </h1>
 
               <p className="mt-3 text-sm text-black/45">
-                Manage your personal information
+                {t("profile.subtitle")}
               </p>
             </div>
           </div>
@@ -171,7 +173,7 @@ const { showToast } = useToast();
                 </div>
 
                 <p className="mt-4 text-sm text-black/40">
-                  Loading your profile...
+                  {t("profile.loading")}
                 </p>
               </div>
             ) : loadError ? (
@@ -186,7 +188,7 @@ const { showToast } = useToast();
                   className="mt-5 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3 text-sm font-medium text-cream transition hover:bg-winter hover:text-espresso"
                 >
                   <RefreshCw size={16} />
-                  Try again
+                  {t("profile.tryAgain")}
                 </button>
               </div>
             ) : (
@@ -202,7 +204,7 @@ const { showToast } = useToast();
                       strokeWidth={1.4}
                     />
 
-                    Full Name
+                    {t("profile.fullName")}
                   </label>
 
                   <input
@@ -212,7 +214,7 @@ const { showToast } = useToast();
                     onChange={(e) =>
                       setName(e.target.value)
                     }
-                    placeholder="Enter your name"
+                    placeholder={t("profile.namePlaceholder")}
                     className="w-full rounded-2xl border border-black/10 bg-[#faf9f7] px-4 py-3.5 text-sm outline-none transition placeholder:text-black/30 focus:border-black/40 focus:bg-white"
                   />
                 </div>
@@ -228,7 +230,7 @@ const { showToast } = useToast();
                       strokeWidth={1.4}
                     />
 
-                    Email
+                    {t("profile.email")}
                   </label>
 
                   <input
@@ -240,7 +242,7 @@ const { showToast } = useToast();
                   />
 
                   <p className="mt-2 text-xs text-black/35">
-                    Email cannot be changed.
+                    {t("profile.emailChangeNote")}
                   </p>
                 </div>
 
@@ -255,7 +257,7 @@ const { showToast } = useToast();
                       strokeWidth={1.4}
                     />
 
-                    Phone
+                    {t("profile.phone")}
                   </label>
 
                   <input
@@ -265,7 +267,7 @@ const { showToast } = useToast();
                     onChange={(e) =>
                       setPhone(e.target.value)
                     }
-                    placeholder="Enter your phone number"
+                    placeholder={t("profile.phonePlaceholder")}
                     className="w-full rounded-2xl border border-black/10 bg-[#faf9f7] px-4 py-3.5 text-sm outline-none transition placeholder:text-black/30 focus:border-black/40 focus:bg-white"
                   />
                 </div>
@@ -281,7 +283,7 @@ const { showToast } = useToast();
                       strokeWidth={1.4}
                     />
 
-                    Address
+                    {t("profile.address")}
                   </label>
 
                   <textarea
@@ -291,7 +293,7 @@ const { showToast } = useToast();
                       setAddress(e.target.value)
                     }
                     rows={4}
-                    placeholder="Enter your address"
+                    placeholder={t("profile.addressPlaceholder")}
                     className="w-full resize-none rounded-2xl border border-black/10 bg-[#faf9f7] px-4 py-3.5 text-sm leading-6 outline-none transition placeholder:text-black/30 focus:border-black/40 focus:bg-white"
                   />
                 </div>
@@ -306,8 +308,8 @@ const { showToast } = useToast();
                   >
                     <span>
                       {saving
-                        ? "Saving..."
-                        : "Save Changes"}
+                        ? t("profile.saving")
+                        : t("profile.saveChanges")}
                     </span>
 
                     <Save
@@ -321,9 +323,7 @@ const { showToast } = useToast();
                 {/* Information */}
                 <div className="rounded-2xl bg-[#f3f1ee] px-5 py-4">
                   <p className="text-center text-xs leading-5 text-black/45">
-                    Keep your contact information up to
-                    date so we can make your shopping and
-                    delivery experience easier.
+                    {t("profile.infoNote")}
                   </p>
                 </div>
               </div>

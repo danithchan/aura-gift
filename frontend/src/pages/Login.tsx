@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import {
   Link,
@@ -20,6 +21,7 @@ import { login } from "../api/auth.api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 function Login() {
+  const { t } = useTranslation();
   const [email, setEmail] =
     useState("");
 
@@ -46,7 +48,7 @@ const { showToast } = useToast();
     e.preventDefault();
 
   if (!email || !password) {
-  showToast("Please enter your email and password.", "error");
+  showToast(t("auth.login.toastEnterEmailPassword"), "error");
   return;
 }
 
@@ -65,7 +67,7 @@ const { showToast } = useToast();
       // ==========================================
 
     if (!data?.token || !data?.user) {
-  showToast("Login response is invalid.", "error");
+  showToast(t("auth.login.toastInvalidResponse"), "error");
   return;
 }
 
@@ -80,19 +82,19 @@ const { showToast } = useToast();
         );
 
        // ក្នុង ADMIN និង USER ទាំងពីរ
-showToast("Login successful.");
+showToast(t("auth.login.toastSuccess"));
 
-        navigate("/admin", {
-          replace: true,
-        });
-      } else {
-        loginUser(
-          data.token,
-          data.user
-        );
+         navigate("/admin", {
+           replace: true,
+         });
+       } else {
+         loginUser(
+           data.token,
+           data.user
+         );
 
     // ក្នុង ADMIN និង USER ទាំងពីរ
-showToast("Login successful.");
+showToast(t("auth.login.toastSuccess"));
 
         navigate("/", {
           replace: true,
@@ -100,9 +102,9 @@ showToast("Login successful.");
       }
     } catch (error: any) {
   console.error("Login error:", error);
-  showToast(
+   showToast(
     error?.response?.data?.message ||
-      "Login failed. Please check your email and password.",
+      t("auth.login.toastFailed"),
     "error"
   );
 }
@@ -121,7 +123,7 @@ showToast("Login successful.");
       <header className="border-b border-line bg-cream/90 backdrop-blur-md">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
 
-          <Link
+            <Link
             to="/"
             className="flex items-center gap-2 text-sm text-muted transition hover:text-espresso"
           >
@@ -130,7 +132,7 @@ showToast("Login successful.");
               strokeWidth={1.5}
             />
 
-            Back to shop
+            {t("auth.login.backToShop")}
           </Link>
 
           <Link
@@ -176,19 +178,17 @@ showToast("Login successful.");
               </div>
 
               <p className="mt-8 text-[10px] uppercase tracking-[0.3em] text-cream/60">
-                Welcome to chiro shop
+                {t("auth.login.welcomeBadge")}
               </p>
 
               <h1 className="mt-4 max-w-md font-serif text-5xl leading-tight">
-                Thoughtful gifts,
+                {t("auth.login.title")}
                 <br />
-                beautiful moments.
+                {t("auth.login.title2")}
               </h1>
 
               <p className="mt-6 max-w-sm text-sm leading-7 text-cream/70">
-                Discover meaningful gifts carefully
-                chosen for birthdays, anniversaries,
-                and every special moment.
+                {t("auth.login.subtitle")}
               </p>
 
             </div>
@@ -198,8 +198,7 @@ showToast("Login successful.");
               <div className="h-px w-full bg-cream/20" />
 
               <p className="mt-5 text-xs text-cream/60">
-                Find something special for someone
-                special.
+                {t("auth.login.footerNote")}
               </p>
 
             </div>
@@ -218,18 +217,17 @@ showToast("Login successful.");
 
               <div>
 
-                <p className="text-[10px] uppercase tracking-[0.3em] text-muted">
-                  Your account
-                </p>
+                 <p className="text-[10px] uppercase tracking-[0.3em] text-muted">
+                   {t("auth.login.yourAccount")}
+                 </p>
 
-                <h2 className="mt-3 font-serif text-4xl sm:text-5xl">
-                  Welcome back
-                </h2>
+                 <h2 className="mt-3 font-serif text-4xl sm:text-5xl">
+                   {t("auth.login.welcomeBack")}
+                 </h2>
 
-                <p className="mt-4 text-sm leading-6 text-muted">
-                  Sign in to continue shopping and
-                  manage your chiro orders.
-                </p>
+                 <p className="mt-4 text-sm leading-6 text-muted">
+                   {t("auth.login.signInDescription")}
+                 </p>
 
               </div>
 
@@ -250,7 +248,7 @@ showToast("Login successful.");
                     htmlFor="email"
                     className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-espresso/70"
                   >
-                    Email
+                    {t("auth.login.email")}
                   </label>
 
                   <div className="relative">
@@ -269,7 +267,7 @@ showToast("Login successful.");
                           e.target.value
                         )
                       }
-                      placeholder="Enter your email"
+                      placeholder={t("auth.login.emailPlaceholder")}
                       autoComplete="email"
                       disabled={loading}
                       className="w-full rounded-2xl border border-line bg-cream py-3.5 pl-11 pr-4 text-sm text-espresso outline-none transition placeholder:text-muted/60 focus:border-espresso focus:bg-white disabled:cursor-not-allowed disabled:opacity-60"
@@ -287,7 +285,7 @@ showToast("Login successful.");
                     htmlFor="password"
                     className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-espresso/70"
                   >
-                    Password
+                    {t("auth.login.password")}
                   </label>
 
                   <div className="relative">
@@ -307,7 +305,7 @@ showToast("Login successful.");
                           e.target.value
                         )
                       }
-                      placeholder="Enter your password"
+                      placeholder={t("auth.login.passwordPlaceholder")}
                       autoComplete="current-password"
                       disabled={loading}
                       className="w-full rounded-2xl border border-line bg-cream py-3.5 pl-11 pr-12 text-sm text-espresso outline-none transition placeholder:text-muted/60 focus:border-espresso focus:bg-white disabled:cursor-not-allowed disabled:opacity-60"
@@ -316,7 +314,7 @@ showToast("Login successful.");
                     <button
                       type="button"
                       onClick={() => setShowPassword((visible) => !visible)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? t("auth.login.hidePassword") : t("auth.login.showPassword")}
                       aria-pressed={showPassword}
                       disabled={loading}
                       className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted transition hover:bg-winter hover:text-espresso disabled:cursor-not-allowed disabled:opacity-50"
@@ -338,8 +336,8 @@ showToast("Login successful.");
 
                   <span>
                     {loading
-                      ? "Signing in..."
-                      : "Sign In"}
+                      ? t("auth.login.signingIn")
+                      : t("auth.login.signIn")}
                   </span>
 
                   <ArrowRight
@@ -357,14 +355,14 @@ showToast("Login successful.");
               <div className="mt-8 border-t border-line pt-6 text-center">
 
                 <p className="text-sm text-muted">
-                  Don't have an account?
+                  {t("auth.login.noAccount")}
                 </p>
 
                 <Link
                   to="/register"
                   className="mt-2 inline-block text-sm font-medium text-espresso underline decoration-espresso/30 underline-offset-4 transition hover:decoration-espresso"
                 >
-                  Create an account
+                  {t("auth.login.createAccount")}
                 </Link>
 
               </div>
@@ -374,9 +372,7 @@ showToast("Login successful.");
               <div className="mt-8 rounded-2xl bg-winter/40 px-5 py-4">
 
                 <p className="text-center text-xs leading-5 text-muted">
-                  Your account helps us keep your
-                  orders and shopping experience
-                  organized.
+                  {t("auth.login.helpNote")}
                 </p>
 
               </div>

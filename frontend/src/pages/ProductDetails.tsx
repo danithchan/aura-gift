@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -23,6 +24,7 @@ import Navbar from "../components/Navbar";
 import { getDiscountPercent, getDiscountedPrice } from "../utils/promotion";
 
 function ProductDetails() {
+  const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -72,7 +74,7 @@ function ProductDetails() {
   // =========================
   const handleAddToCart = async () => {
     if (!user) {
-      showToast("Please login first.", "error");
+      showToast(t("productDetails.toastLogin"), "error");
       navigate("/login");
       return;
     }
@@ -82,10 +84,10 @@ function ProductDetails() {
       setAdding(true);
       await addToCart(product.id, quantity);
       await refreshCart();
-      showToast(`${product.name} added to cart.`);
+      showToast(`${product.name} ${t("productDetails.toastAdded")}`);
     } catch (error: any) {
       showToast(
-        error?.response?.data?.message || "Failed to add product to cart.",
+        error?.response?.data?.message || t("productDetails.toastFailed"),
         "error"
       );
     } finally {
@@ -95,7 +97,7 @@ function ProductDetails() {
 
   const handleBuyNow = async () => {
     if (!user) {
-      showToast("Please login first.", "error");
+      showToast(t("productDetails.toastLogin"), "error");
       navigate("/login");
       return;
     }
@@ -108,7 +110,7 @@ function ProductDetails() {
       navigate("/checkout");
     } catch (error: any) {
       showToast(
-        error?.response?.data?.message || "Failed to continue.",
+        error?.response?.data?.message || t("productDetails.toastContinueFailed"),
         "error"
       );
     } finally {
@@ -123,7 +125,7 @@ function ProductDetails() {
         await navigator.share({ title: product?.name, url });
       } else {
         await navigator.clipboard.writeText(url);
-        showToast("Link copied.");
+        showToast(t("productDetails.toastLinkCopied"));
       }
     } catch {
       /* user cancelled */
@@ -144,7 +146,7 @@ function ProductDetails() {
               <ShoppingBag size={22} className="text-cream" />
             </div>
 
-            <p className="font-serif text-2xl italic">Loading gift...</p>
+            <p className="font-serif text-2xl italic">{t("productDetails.loading")}</p>
           </div>
         </div>
       </div>
@@ -169,22 +171,21 @@ function ProductDetails() {
               />
             </div>
 
-            <h1 className="mt-6 font-serif text-4xl">
-              Product <span className="italic">not found</span>
-            </h1>
+             <h1 className="mt-6 font-serif text-4xl">
+               {t("productDetails.notFound").split(" ")[0]} <span className="italic">{t("productDetails.notFound").split(" ").slice(1).join(" ")}</span>
+             </h1>
 
-            <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-muted">
-              The gift you are looking for may have been removed or is no
-              longer available.
-            </p>
+             <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-muted">
+               {t("productDetails.notFoundText")}
+             </p>
 
-            <Link
-              to="/"
-              className="mt-8 inline-flex items-center gap-3 rounded-full bg-espresso px-7 py-3.5 text-sm font-semibold text-cream transition hover:opacity-85"
-            >
-              <ArrowLeft size={15} />
-              Back to Home
-            </Link>
+             <Link
+               to="/"
+               className="mt-8 inline-flex items-center gap-3 rounded-full bg-espresso px-7 py-3.5 text-sm font-semibold text-cream transition hover:opacity-85"
+             >
+               <ArrowLeft size={15} />
+               {t("productDetails.backHome")}
+             </Link>
           </div>
         </main>
       </div>
@@ -210,7 +211,7 @@ function ProductDetails() {
     <div className="flex h-12 shrink-0 items-center rounded-full border border-line bg-white">
       <button
         type="button"
-        aria-label="Decrease quantity"
+        aria-label={t("productDetails.decreaseQuantity")}
         disabled={quantity <= 1}
         onClick={() => setQuantity((q) => q - 1)}
         className="flex h-12 w-10 items-center justify-center text-espresso transition hover:opacity-60 disabled:opacity-30"
@@ -222,7 +223,7 @@ function ProductDetails() {
 
       <button
         type="button"
-        aria-label="Increase quantity"
+        aria-label={t("productDetails.increaseQuantity")}
         disabled={quantity >= product.stock}
         onClick={() => setQuantity((q) => q + 1)}
         className="flex h-12 w-10 items-center justify-center text-espresso transition hover:opacity-60 disabled:opacity-30"
@@ -245,7 +246,7 @@ function ProductDetails() {
           strokeWidth={1.8}
           className="hidden min-[400px]:block"
         />
-        {adding ? "Adding..." : "Add to Cart"}
+        {adding ? t("productDetails.adding") : t("productDetails.addToCart")}
       </button>
 
       <button
@@ -254,7 +255,7 @@ function ProductDetails() {
         disabled={!isInStock || adding || buying}
         className="flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-espresso px-3 text-[13px] font-medium text-cream shadow-[0_8px_24px_rgba(52,31,26,0.15)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0 sm:text-sm"
       >
-        {buying ? "Wait..." : "Buy Now"}
+        {buying ? t("productDetails.buying") : t("productDetails.buyNow")}
       </button>
     </div>
   );
@@ -269,7 +270,7 @@ function ProductDetails() {
 <div className="mb-8 hidden items-center gap-4 lg:flex">
   <Link
     to="/"
-    aria-label="Back"
+    aria-label={t("productDetails.back")}
     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-white text-espresso transition hover:bg-espresso hover:text-cream"
   >
     <ArrowLeft size={18} />
@@ -280,7 +281,7 @@ function ProductDetails() {
     className="flex items-center gap-2 text-xs text-muted"
   >
     <Link to="/" className="transition hover:text-espresso">
-      Home
+      {t("productDetails.home")}
     </Link>
     <ChevronRight size={12} />
     {categoryName && (
@@ -321,7 +322,7 @@ function ProductDetails() {
 
               <Link
                 to="/"
-                aria-label="Back"
+                aria-label={t("productDetails.back")}
                 className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-espresso shadow-sm backdrop-blur transition hover:bg-espresso hover:text-cream lg:hidden"
               >
                 <ArrowLeft size={18} />
@@ -330,7 +331,7 @@ function ProductDetails() {
               <button
                 type="button"
                 onClick={handleShare}
-                aria-label="Share"
+                aria-label={t("productDetails.share")}
                 className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-espresso shadow-sm backdrop-blur transition hover:bg-espresso hover:text-cream"
               >
                 <Share2 size={17} />
@@ -369,12 +370,12 @@ function ProductDetails() {
                 <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs text-espresso">
                   <Check size={13} />
                   {isLowStock
-                    ? `Only ${product.stock} left`
-                    : `${product.stock} available`}
+                    ? `${t("productDetails.only")} ${product.stock} ${t("productDetails.left")}`
+                    : `${product.stock} ${t("productDetails.available")}`}
                 </span>
               ) : (
                 <span className="inline-flex items-center rounded-full bg-red-50 px-3.5 py-1.5 text-xs font-medium text-red-600">
-                  Out of stock
+                  {t("productDetails.outOfStock")}
                 </span>
               )}
             </div>
@@ -384,11 +385,11 @@ function ProductDetails() {
             {/* Description */}
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-espresso">
-                About this gift
+                {t("productDetails.aboutGift")}
               </p>
               <p className="mt-3 text-sm leading-7 text-muted">
                 {product.description ||
-                  "A special gift thoughtfully selected by Chiro."}
+                  t("productDetails.defaultDescription")}
               </p>
             </div>
 
@@ -402,11 +403,11 @@ function ProductDetails() {
             <ul className="mt-8 space-y-3 rounded-2xl border border-line bg-white/60 p-5">
               <li className="flex items-center gap-3 text-sm text-espresso">
                 <Truck size={17} strokeWidth={1.6} className="shrink-0" />
-                Free delivery on orders over $50
+                {t("productDetails.freeDelivery")}
               </li>
               <li className="flex items-center gap-3 text-sm text-espresso">
                 <Gift size={17} strokeWidth={1.6} className="shrink-0" />
-                Thoughtfully chosen by Chiro
+                {t("productDetails.chosenByChiro")}
               </li>
             </ul>
           </div>

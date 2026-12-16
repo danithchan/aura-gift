@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   Heart,
@@ -12,6 +13,7 @@ import { useToast } from "../context/ToastContext";
 import { usePromotions } from "../context/PromotionContext";
 import { getDiscountPercent, getDiscountedPrice } from "../utils/promotion";
 function Favorites() {
+  const { t } = useTranslation();
   const { favorites, removeFavorite } = useFavorite();
   const { refreshCart } = useCart();
     const { getDiscountFor } = usePromotions();
@@ -20,18 +22,18 @@ const { showToast } = useToast();
   const token = localStorage.getItem("customer_token");
 
   if (!token) {
-    showToast("Please login first.", "error");
+    showToast(t("favorites.toastLogin"), "error");
     return;
   }
 
   try {
     await addToCart(productId, 1);
     await refreshCart();
-    showToast("Product added to cart.");
+    showToast(t("favorites.toastAdded"));
   } catch (error: any) {
     console.error(error);
     showToast(
-      error?.response?.data?.message || "Failed to add product to cart.",
+      error?.response?.data?.message || t("favorites.toastFailed"),
       "error"
     );
   }
@@ -51,11 +53,11 @@ const { showToast } = useToast();
           <div className="flex items-end justify-between gap-6">
             <div>
               <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-black/40">
-                Your Collection
+                {t("favorites.collectionBadge")}
               </p>
 
               <h1 className="mt-3 font-serif text-4xl font-medium tracking-tight text-black sm:text-5xl lg:text-6xl">
-                My Favorites
+                {t("favorites.title")}
               </h1>
 
               <div className="mt-4 flex items-center gap-2">
@@ -63,7 +65,7 @@ const { showToast } = useToast();
 
                 <p className="text-xs text-black/50">
                   {favorites.length}{" "}
-                  {favorites.length === 1 ? "item" : "items"} saved
+                  {favorites.length === 1 ? t("favorites.item") : t("favorites.items")} {t("favorites.itemsSaved")}
                 </p>
               </div>
 
@@ -77,7 +79,7 @@ const { showToast } = useToast();
                   size={14}
                   strokeWidth={1.5}
                 />
-                Back to Shop
+                {t("favorites.backToShop")}
               </button>
             </div>
 
@@ -106,12 +108,11 @@ const { showToast } = useToast();
               </div>
 
               <h2 className="mt-6 font-serif text-2xl font-medium text-black sm:text-3xl">
-                No favorites yet
+                {t("favorites.emptyTitle")}
               </h2>
 
               <p className="mt-3 max-w-md text-sm leading-6 text-black/50">
-                Save the gifts you love by clicking the heart icon
-                on any product.
+                {t("favorites.emptyText")}
               </p>
 
               <button
@@ -139,7 +140,7 @@ const { showToast } = useToast();
                   size={15}
                   strokeWidth={1.5}
                 />
-                Explore Shop
+                {t("favorites.exploreShop")}
               </button>
             </div>
           ) : (
@@ -212,7 +213,7 @@ const { showToast } = useToast();
                           }
                         `}
                       >
-                        {isInStock ? "In Stock" : "Sold Out"}
+                        {isInStock ? t("favorites.inStock") : t("favorites.soldOut")}
                       </div>
 
                       {/* REMOVE */}
@@ -252,7 +253,7 @@ const { showToast } = useToast();
                     {/* INFO */}
                     <div className="p-3 sm:p-4 lg:p-5">
                       <p className="hidden text-[9px] uppercase tracking-[0.2em] text-black/40 sm:block">
-                        Chiro Collection
+                        {t("favorites.collection")}
                       </p>
 
                       <h3 className="mt-1 line-clamp-2 font-serif text-sm font-medium text-black sm:mt-2 sm:text-base lg:text-lg">
@@ -273,7 +274,7 @@ const { showToast } = useToast();
                         </div>
 
                         <span className="hidden text-xs text-black/40 sm:block">
-                          {product.stock} available
+                          {product.stock} {t("favorites.available")}
                         </span>
                       </div>
 
@@ -300,7 +301,7 @@ const { showToast } = useToast();
                             hover:bg-[#f3f1ee]
                           "
                         >
-                          <span>Details</span>
+                          <span>{t("favorites.details")}</span>
 
                           <ArrowUpRight
                             size={15}
@@ -341,8 +342,8 @@ const { showToast } = useToast();
                           />
 
                           {isInStock
-                            ? "Add to Cart"
-                            : "Sold Out"}
+                            ? t("favorites.addToCart")
+                            : t("favorites.soldOut")}
                         </button>
                       </div>
                     </div>
