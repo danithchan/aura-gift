@@ -39,22 +39,15 @@ interface Order {
   shippingAddress?: string | null;
   phone?: string | null;
   createdAt: string;
-   shippingFee?: number | string;
+  shippingFee?: number | string;
   paymentMethod?: string;
   deliveryArea?: string | null;
   items?: OrderItem[];
 }
-const paymentLabel = (order: Order) =>
-  order.paymentMethod === "ABA" ? "ABA QR" : "Cash on delivery";
 
-const deliveryLabel = (order: Order) =>
-  order.deliveryArea === "PROVINCE" ? "Province" : "Phnom Penh";
-
-const shippingLabel = (order: Order) =>
-  Number(order.shippingFee ?? 0) === 0
-    ? "Free"
-    : `$${Number(order.shippingFee).toFixed(2)}`;
 function MyOrders() {
+  const { t } = useTranslation();
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -66,6 +59,21 @@ function MyOrders() {
       totalRecords: 0,
       totalPages: 0,
     });
+
+  const paymentLabel = (order: Order) =>
+    order.paymentMethod === "ABA"
+      ? t("checkout.abaTitle")
+      : t("checkout.codTitle");
+
+  const deliveryLabel = (order: Order) =>
+    order.deliveryArea === "PROVINCE"
+      ? t("checkout.province")
+      : t("checkout.phnomPenh");
+
+  const shippingLabel = (order: Order) =>
+    Number(order.shippingFee ?? 0) === 0
+      ? t("orders.free")
+      : `$${Number(order.shippingFee).toFixed(2)}`;
 
   const loadOrders = useCallback(async (signal: AbortSignal) => {
     try {
@@ -87,15 +95,13 @@ function MyOrders() {
 
       console.error("Failed to load orders:", error);
 
-      setError(
-        "Failed to load your orders. Please try again."
-      );
+      setError(t("orders.failedLoad"));
     } finally {
       if (!signal.aborted) {
         setLoading(false);
       }
     }
-  }, [page]);
+  }, [page, t]);
 
   useVisibilityPolling(loadOrders, 30_000);
 
@@ -118,7 +124,7 @@ function MyOrders() {
           </div>
 
           <p className="mt-5 text-sm text-black/45">
-            Loading your orders...
+            {t("orders.loading")}
           </p>
         </div>
       </div>
@@ -142,19 +148,18 @@ function MyOrders() {
             />
 
             <p className="text-[10px] uppercase tracking-[0.3em]">
-              Your purchase history
+              {t("orders.historyBadge")}
             </p>
           </div>
 
           <div className="mt-3 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
               <h1 className="font-serif text-4xl leading-tight sm:text-5xl">
-                My Orders
+                {t("orders.title")}
               </h1>
 
               <p className="mt-3 max-w-xl text-sm leading-6 text-black/50">
-                View your previous purchases and keep track of
-                your Chiro orders.
+                {t("orders.subtitle")}
               </p>
             </div>
 
@@ -168,7 +173,7 @@ function MyOrders() {
                 className="transition-transform duration-300 group-hover:-translate-x-1"
               />
 
-              Continue Shopping
+              {t("orders.continueShopping")}
             </Link>
           </div>
         </div>
@@ -198,19 +203,18 @@ function MyOrders() {
             </div>
 
             <h2 className="mt-6 font-serif text-3xl">
-              No orders yet
+              {t("orders.emptyTitle")}
             </h2>
 
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-black/45">
-              You haven't placed any orders yet. Discover
-              something beautiful and make your first purchase.
+              {t("orders.emptyText")}
             </p>
 
             <Link
               to="/"
               className="mt-7 inline-flex items-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-medium text-white transition hover:bg-black/80"
             >
-              Start Shopping
+              {t("orders.startShopping")}
 
               <ShoppingBag
                 size={17}
@@ -243,7 +247,7 @@ function MyOrders() {
                         />
 
                         <p className="text-[10px] uppercase tracking-[0.22em]">
-                          Order
+                          {t("orders.orderLabel")}
                         </p>
                       </div>
 
@@ -269,7 +273,7 @@ function MyOrders() {
 
                     <div className="sm:text-right">
                       <p className="text-[10px] uppercase tracking-[0.2em] text-black/40">
-                        Total
+                        {t("orders.total")}
                       </p>
 
                       <p className="mt-1 font-serif text-2xl">
@@ -280,7 +284,9 @@ function MyOrders() {
                       </p>
 
                       <span className="mt-3 inline-flex rounded-full bg-[#f3f1ee] px-4 py-2 text-[10px] font-medium uppercase tracking-[0.16em] text-black/65">
-                        {order.status}
+                        {t(`orderStatus.${order.status}`, {
+                          defaultValue: order.status,
+                        })}
                       </span>
                     </div>
                   </div>
@@ -300,7 +306,7 @@ function MyOrders() {
                     />
 
                     <p className="text-[10px] uppercase tracking-[0.22em] text-black/40">
-                      Order Items
+                      {t("orders.orderItems")}
                     </p>
                   </div>
 
@@ -318,7 +324,7 @@ function MyOrders() {
                               src={item.product.image}
                               alt={
                                 item.product.name ||
-                                "Product"
+                                t("orders.product")
                               }
                               className="h-14 w-14 shrink-0 rounded-xl object-cover"
                             />
@@ -335,11 +341,11 @@ function MyOrders() {
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-black">
                               {item.product?.name ||
-                                "Product"}
+                                t("orders.product")}
                             </p>
 
                             <p className="mt-1 text-xs text-black/40">
-                              Quantity: {item.quantity}
+                              {t("orders.quantity")}: {item.quantity}
                             </p>
                           </div>
                         </div>
@@ -372,7 +378,7 @@ function MyOrders() {
                           />
 
                           <p className="text-[10px] font-medium uppercase tracking-[0.22em]">
-                            Shipping Information
+                            {t("orders.shippingInfo")}
                           </p>
                         </div>
 
@@ -393,21 +399,21 @@ function MyOrders() {
 
                         <div className="mt-5 space-y-2 border-t border-black/10 pt-4 text-xs text-black/55">
                           <div className="flex items-center justify-between">
-                            <span>Payment</span>
+                            <span>{t("orders.payment")}</span>
                             <span className="font-medium text-black/70">
                               {paymentLabel(order)}
                             </span>
                           </div>
 
                           <div className="flex items-center justify-between">
-                            <span>Delivery</span>
+                            <span>{t("orders.delivery")}</span>
                             <span className="font-medium text-black/70">
                               {deliveryLabel(order)}
                             </span>
                           </div>
 
                           <div className="flex items-center justify-between">
-                            <span>Shipping fee</span>
+                            <span>{t("orders.shippingFee")}</span>
                             <span className="font-medium text-black/70">
                               {shippingLabel(order)}
                             </span>
@@ -432,7 +438,7 @@ function MyOrders() {
                         strokeWidth={1.5}
                       />
 
-                      View Details
+                      {t("orders.viewDetails")}
                     </Link>
                   </div>
                 </div>
@@ -459,7 +465,7 @@ function MyOrders() {
           </p>
 
           <p className="text-xs text-cream/70">
-            © {new Date().getFullYear()} Chiro. All rights reserved.
+            © {new Date().getFullYear()} Chiro. {t("footer.rights")}
           </p>
         </div>
       </footer>

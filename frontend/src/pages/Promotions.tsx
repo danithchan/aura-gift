@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import Navbar from "../components/Navbar";
 import ProductCard from "../components/ProductCard";
 import { getActivePromotions, type Promotion } from "../api/promotionApi";
 
 function Promotions() {
+  const { t } = useTranslation();
+
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -58,21 +61,21 @@ function Promotions() {
           className="inline-flex items-center gap-2 text-sm text-muted transition hover:text-espresso"
         >
           <ArrowLeft size={16} strokeWidth={1.5} />
-          Back to home
+          {t("productDetails.backHome")}
         </Link>
 
         <p className="mt-8 text-[11px] uppercase tracking-[0.3em] text-muted">
-          Special promotion
+          {t("promotionsPage.badge")}
         </p>
 
         <h1 className="mt-3 font-serif text-5xl font-medium sm:text-6xl">
-          Something a little <span className="italic">special</span>
+          {t("promotionsPage.titleStart")}{" "}
+          <span className="italic">{t("promotionsPage.titleItalic")}</span>
         </h1>
 
         {!loading && !loadError && items.length > 0 && (
           <p className="mt-4 text-sm text-muted">
-            {items.length} {items.length === 1 ? "gift" : "gifts"} on
-            promotion
+            {t("promotionsPage.giftsOnPromotion", { count: items.length })}
           </p>
         )}
 
@@ -96,11 +99,11 @@ function Promotions() {
           ) : loadError ? (
             <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl border border-line bg-white px-6 text-center">
               <h2 className="font-serif text-2xl">
-                We couldn’t load the promotions
+                {t("promotionsPage.loadErrorTitle")}
               </h2>
 
               <p className="mt-2 text-sm text-muted">
-                Please check your connection and try again.
+                {t("home.loadErrorText")}
               </p>
 
               <button
@@ -108,22 +111,24 @@ function Promotions() {
                 onClick={() => window.location.reload()}
                 className="mt-6 rounded-full bg-espresso px-6 py-3 text-sm font-medium text-cream transition hover:opacity-85"
               >
-                Try again
+                {t("home.tryAgain")}
               </button>
             </div>
           ) : items.length === 0 ? (
             <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl border border-line bg-white px-6 text-center">
-              <h2 className="font-serif text-2xl">No promotions right now</h2>
+              <h2 className="font-serif text-2xl">
+                {t("promotionsPage.emptyTitle")}
+              </h2>
 
               <p className="mt-2 text-sm text-muted">
-                Come back soon for new offers.
+                {t("promotionsPage.emptyText")}
               </p>
 
               <Link
                 to="/"
                 className="mt-6 rounded-full bg-espresso px-6 py-3 text-sm font-medium text-cream transition hover:opacity-85"
               >
-                Continue shopping
+                {t("checkout.continueShopping")}
               </Link>
             </div>
           ) : (

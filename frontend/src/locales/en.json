@@ -214,7 +214,8 @@
     "viewDetails": "View Details",
     "free": "Free",
     "tryAgain": "Try again",
-    "failedLoad": "Failed to load your orders. Please try again."
+    "failedLoad": "Failed to load your orders. Please try again.",
+    "product": "Product"
   },
   "profile": {
     "backHome": "Back to Home",
@@ -285,5 +286,95 @@
     "back": "Back",
     "share": "Share",
     "only": "Only"
-  }
+  },
+  "productCard": {
+    "toastLoginFavorite": "Please login first to add favorites.",
+    "toastFavoriteFailed": "Failed to update favorite.",
+    "addedToCart": "{{name}} added to cart.",
+    "addToCartLabel": "Add {{name}} to cart",
+    "addFavorite": "Add to favorites",
+    "removeFavorite": "Remove from favorites"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "showing": "Showing {{first}}–{{last}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{count}}"
+  },
+  "admin": {
+    "nav": {
+      "mainMenu": "Main Menu",
+      "adminPanel": "Admin Panel",
+      "dashboard": "Dashboard",
+      "products": "Products",
+      "categories": "Categories",
+      "promotions": "Promotions",
+      "orders": "Orders",
+      "users": "Users",
+      "heroImages": "Hero Images",
+      "poster": "Poster",
+      "settings": "Settings",
+      "logout": "Logout"
+    },
+    "header": {
+      "admin": "Admin",
+      "administrator": "Administrator"
+    }
+    
+  },
+  "orderStatus": {
+  "PENDING": "Pending",
+  "CONFIRMED": "Confirmed",
+  "PROCESSING": "Processing",
+  "SHIPPED": "Shipped",
+  "DELIVERED": "Delivered",
+  "CANCELLED": "Cancelled"
+},
+"promotionsPage": {
+  "badge": "Special promotion",
+  "titleStart": "Something a little",
+  "titleItalic": "special",
+  "giftsOnPromotion_one": "{{count}} gift on promotion",
+  "giftsOnPromotion_other": "{{count}} gifts on promotion",
+  "loadErrorTitle": "We couldn’t load the promotions",
+  "emptyTitle": "No promotions right now",
+  "emptyText": "Come back soon for new offers."
+},
+"orderDetails": {
+  "loading": "Loading order details...",
+  "notFoundTitle": "Order not found",
+  "notFound": "Order not found.",
+  "loadFailed": "Failed to load this order. Please try again.",
+  "notFoundText": "We couldn't find the order you're looking for.",
+  "backToMyOrders": "Back to My Orders",
+  "badge": "Order details",
+  "orderNumber": "Order #{{id}}",
+  "orderStatus": "Order Status",
+  "cancelledTitle": "Order Cancelled",
+  "cancelledText": "This order has been cancelled.",
+  "steps": {
+    "PENDING": "Your order has been received.",
+    "CONFIRMED": "Your order has been confirmed.",
+    "PROCESSING": "Your order is being prepared.",
+    "SHIPPED": "Your order is on the way.",
+    "DELIVERED": "Your order has been delivered."
+  },
+  "changedMind": "Changed your mind?",
+  "cancelUntilConfirmed": "You can cancel this order until it is confirmed.",
+  "cancelOrder": "Cancel order",
+  "cancelling": "Cancelling...",
+  "confirmCancel": "Are you sure you want to cancel this order?",
+  "cancelFailed": "Failed to cancel this order. Please try again.",
+  "abaCancelNote": "To cancel an ABA order, please contact us.",
+  "unitPrice": "Unit price",
+  "orderTotal": "Order Total",
+  "items": "Items",
+  "status": "Status",
+  "noShippingAddress": "No shipping address",
+  "orderInformation": "Order Information",
+  "orderId": "Order ID",
+  "date": "Date",
+  "updated": "Updated"
+}
 }

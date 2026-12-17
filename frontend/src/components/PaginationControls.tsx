@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { PaginationMetadata } from "../api/pagination";
 
 interface PaginationControlsProps {
@@ -9,6 +10,7 @@ export function PaginationControls({
   pagination,
   onPageChange,
 }: PaginationControlsProps) {
+  const { t } = useTranslation();
   const { page, pageSize, totalRecords, totalPages } = pagination;
   const firstRecord =
     totalRecords === 0
@@ -22,11 +24,15 @@ export function PaginationControls({
 
   return (
     <nav
-      aria-label="Pagination"
+      aria-label={t("pagination.label")}
       className="flex flex-col gap-3 px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="text-muted">
-        Showing {firstRecord}–{lastRecord} of {totalRecords}
+        {t("pagination.showing", {
+          first: firstRecord,
+          last: lastRecord,
+          total: totalRecords,
+        })}
       </p>
 
       <div className="flex items-center gap-3">
@@ -36,10 +42,10 @@ export function PaginationControls({
           disabled={page <= 1}
           className="rounded-lg border border-line px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Previous
+          {t("pagination.previous")}
         </button>
         <span className="text-xs text-muted">
-          Page {page} of {pageCount}
+          {t("pagination.pageOf", { page, count: pageCount })}
         </span>
         <button
           type="button"
@@ -47,7 +53,7 @@ export function PaginationControls({
           disabled={totalPages === 0 || page >= totalPages}
           className="rounded-lg border border-line px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Next
+          {t("pagination.next")}
         </button>
       </div>
     </nav>

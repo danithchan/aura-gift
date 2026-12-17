@@ -1,4 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import {
   LayoutDashboard,
@@ -14,7 +15,6 @@ import {
   Megaphone,
 } from "lucide-react";
 
-
 import { useAuth } from "../../context/AuthContext";
 
 interface AdminSidebarProps {
@@ -27,47 +27,48 @@ const AdminSidebar = ({
   onClose,
 }: AdminSidebarProps) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const { logoutAdmin } = useAuth();
 
   const menuItems = [
     {
-      label: "Dashboard",
+      label: t("admin.nav.dashboard"),
       path: "/admin",
       icon: LayoutDashboard,
     },
     {
-      label: "Products",
+      label: t("admin.nav.products"),
       path: "/admin/products",
       icon: ShoppingBag,
     },
     {
-      label: "Categories",
+      label: t("admin.nav.categories"),
       path: "/admin/categories",
       icon: Tags,
     },
     {
-      label: "Promotions",
+      label: t("admin.nav.promotions"),
       path: "/admin/promotions",
       icon: Tag,
     },
     {
-      label: "Orders",
+      label: t("admin.nav.orders"),
       path: "/admin/orders",
       icon: ShoppingCart,
     },
     {
-      label: "Users",
+      label: t("admin.nav.users"),
       path: "/admin/users",
       icon: Users,
     },
     {
-  label: "Hero Images",
-  path: "/admin/hero",
-  icon: Image,
-},
+      label: t("admin.nav.heroImages"),
+      path: "/admin/hero",
+      icon: Image,
+    },
     {
-      label: "Poster",
+      label: t("admin.nav.poster"),
       path: "/admin/poster",
       icon: Megaphone,
     },
@@ -117,7 +118,7 @@ const AdminSidebar = ({
             </h1>
 
             <p className="mt-0.5 text-[10px] uppercase tracking-[0.25em] text-muted">
-              Admin Panel
+              {t("admin.nav.adminPanel")}
             </p>
           </div>
 
@@ -134,7 +135,7 @@ const AdminSidebar = ({
         <div className="flex h-[calc(100vh-5rem)] flex-col px-4 py-6">
           <nav className="space-y-1">
             <p className="mb-3 px-3 text-[10px] font-medium uppercase tracking-[0.2em] text-muted">
-              Main Menu
+              {t("admin.nav.mainMenu")}
             </p>
 
             {menuItems.map((item) => {
@@ -162,14 +163,10 @@ const AdminSidebar = ({
                     <>
                       <Icon
                         size={18}
-                        strokeWidth={
-                          isActive ? 2 : 1.7
-                        }
+                        strokeWidth={isActive ? 2 : 1.7}
                       />
 
-                      <span>
-                        {item.label}
-                      </span>
+                      <span>{item.label}</span>
                     </>
                   )}
                 </NavLink>
@@ -197,9 +194,7 @@ const AdminSidebar = ({
             >
               <Settings size={18} />
 
-              <span>
-                Settings
-              </span>
+              <span>{t("admin.nav.settings")}</span>
             </NavLink>
 
             {/* Logout */}
@@ -215,9 +210,7 @@ const AdminSidebar = ({
             >
               <LogOut size={18} />
 
-              <span>
-                Logout
-              </span>
+              <span>{t("admin.nav.logout")}</span>
             </button>
           </div>
         </div>

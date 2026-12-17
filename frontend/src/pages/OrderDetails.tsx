@@ -10,6 +10,8 @@ import {
   useParams,
 } from "react-router-dom";
 
+import { useTranslation } from "react-i18next";
+
 import {
   ArrowLeft,
   CalendarDays,
@@ -25,7 +27,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-import {cancelMyOrder, getOrderById } from "../api/order.api";
+import { cancelMyOrder, getOrderById } from "../api/order.api";
 import Navbar from "../components/Navbar";
 import { useVisibilityPolling } from "../hooks/useVisibilityPolling";
 
@@ -50,7 +52,7 @@ interface Order {
   phone?: string | null;
   createdAt: string;
   updatedAt?: string;
-    shippingFee?: number | string;
+  shippingFee?: number | string;
   paymentMethod?: string;
   paymentStatus?: string;
   deliveryArea?: string | null;
@@ -58,39 +60,15 @@ interface Order {
 }
 
 const statusSteps = [
-  {
-    key: "PENDING",
-    label: "Pending",
-    description: "Your order has been received.",
-    icon: Clock3,
-  },
-  {
-    key: "CONFIRMED",
-    label: "Confirmed",
-    description: "Your order has been confirmed.",
-    icon: Check,
-  },
-  {
-    key: "PROCESSING",
-    label: "Processing",
-    description: "Your order is being prepared.",
-    icon: Package,
-  },
-  {
-    key: "SHIPPED",
-    label: "Shipped",
-    description: "Your order is on the way.",
-    icon: Truck,
-  },
-  {
-    key: "DELIVERED",
-    label: "Delivered",
-    description: "Your order has been delivered.",
-    icon: CheckCircle2,
-  },
+  { key: "PENDING", icon: Clock3 },
+  { key: "CONFIRMED", icon: Check },
+  { key: "PROCESSING", icon: Package },
+  { key: "SHIPPED", icon: Truck },
+  { key: "DELIVERED", icon: CheckCircle2 },
 ];
 
 function OrderDetails() {
+  const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -100,10 +78,12 @@ function OrderDetails() {
 
   const [loading, setLoading] = useState(true);
 
+  // Holds a translation key under "orderDetails" (not English text)
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState("");
   const requestGenerationRef = useRef(0);
+
   /*
   =========================
   Load Order
@@ -119,7 +99,7 @@ function OrderDetails() {
 
     if (!id) {
       if (isCurrentRequest()) {
-        setError("Order not found.");
+        setError("notFound");
         setLoading(false);
       }
       return;
@@ -140,9 +120,7 @@ function OrderDetails() {
         error
       );
 
-      setError(
-        "Failed to load this order. Please try again."
-      );
+      setError("loadFailed");
     } finally {
       if (isCurrentRequest()) {
         setLoading(false);
@@ -179,7 +157,7 @@ function OrderDetails() {
           </div>
 
           <p className="mt-5 text-sm text-black/45">
-            Loading order details...
+            {t("orderDetails.loading")}
           </p>
         </div>
       </div>
@@ -207,12 +185,13 @@ function OrderDetails() {
           </div>
 
           <h1 className="mt-6 font-serif text-3xl">
-            Order not found
+            {t("orderDetails.notFoundTitle")}
           </h1>
 
           <p className="mt-3 max-w-md text-sm leading-6 text-black/45">
-            {error ||
-              "We couldn't find the order you're looking for."}
+            {error
+              ? t(`orderDetails.${error}`)
+              : t("orderDetails.notFoundText")}
           </p>
 
           <button
@@ -226,7 +205,7 @@ function OrderDetails() {
               strokeWidth={1.5}
             />
 
-            Back to My Orders
+            {t("orderDetails.backToMyOrders")}
           </button>
         </main>
       </div>
@@ -245,6 +224,10 @@ function OrderDetails() {
 
   const currentStatus =
     order.status?.toUpperCase();
+
+  const statusText = t(`orderStatus.${currentStatus}`, {
+    defaultValue: order.status,
+  });
 
   const currentStepIndex =
     statusSteps.findIndex(
@@ -268,7 +251,7 @@ function OrderDetails() {
     if (cancelling) return;
 
     const confirmed = window.confirm(
-      "Are you sure you want to cancel this order?"
+      t("orderDetails.confirmCancel")
     );
 
     if (!confirmed) return;
@@ -284,12 +267,13 @@ function OrderDetails() {
 
       setCancelError(
         err?.response?.data?.message ||
-          "Failed to cancel this order. Please try again."
+          t("orderDetails.cancelFailed")
       );
     } finally {
       setCancelling(false);
     }
   };
+
   /*
   =========================
   Render
@@ -315,7 +299,7 @@ function OrderDetails() {
             className="transition-transform duration-300 group-hover:-translate-x-1"
           />
 
-          Back to My Orders
+          {t("orderDetails.backToMyOrders")}
         </Link>
 
         {/* =========================
@@ -330,14 +314,14 @@ function OrderDetails() {
             />
 
             <p className="text-[10px] uppercase tracking-[0.3em]">
-              Order details
+              {t("orderDetails.badge")}
             </p>
           </div>
 
           <div className="mt-3 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
               <h1 className="font-serif text-4xl sm:text-5xl">
-                Order #{order.id}
+                {t("orderDetails.orderNumber", { id: order.id })}
               </h1>
 
               {order.createdAt && (
@@ -363,7 +347,7 @@ function OrderDetails() {
 
             <div className="flex items-center gap-3">
               <span className="rounded-full bg-[#f3f1ee] px-4 py-2 text-[10px] font-medium uppercase tracking-[0.16em] text-black/65">
-                {order.status}
+                {statusText}
               </span>
             </div>
           </div>
@@ -396,13 +380,11 @@ function OrderDetails() {
 
             <div>
               <p className="text-[10px] uppercase tracking-[0.22em] text-black/40">
-                Order Status
+                {t("orderDetails.orderStatus")}
               </p>
 
               <p className="mt-1 font-serif text-xl">
-                {isCancelled
-                  ? "CANCELLED"
-                  : order.status}
+                {statusText}
               </p>
             </div>
           </div>
@@ -417,11 +399,11 @@ function OrderDetails() {
 
                 <div>
                   <p className="text-sm font-medium text-white">
-                    Order Cancelled
+                    {t("orderDetails.cancelledTitle")}
                   </p>
 
                   <p className="mt-1 text-xs text-white">
-                    This order has been cancelled.
+                    {t("orderDetails.cancelledText")}
                   </p>
                 </div>
               </div>
@@ -483,7 +465,7 @@ function OrderDetails() {
                               : "text-black/35"
                           }`}
                         >
-                          {step.label}
+                          {t(`orderStatus.${step.key}`)}
                         </p>
 
                         <p
@@ -493,7 +475,7 @@ function OrderDetails() {
                               : "text-black/25"
                           }`}
                         >
-                          {step.description}
+                          {t(`orderDetails.steps.${step.key}`)}
                         </p>
                       </div>
                     </div>
@@ -503,6 +485,7 @@ function OrderDetails() {
             </div>
           )}
         </div>
+
         {/* =========================
             Cancel Order
         ========================= */}
@@ -511,10 +494,12 @@ function OrderDetails() {
           <div className="mb-6 rounded-3xl border border-black/10 bg-white p-6 sm:p-7">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <p className="text-sm font-medium">Changed your mind?</p>
+                <p className="text-sm font-medium">
+                  {t("orderDetails.changedMind")}
+                </p>
 
                 <p className="mt-1 text-xs text-black/45">
-                  You can cancel this order until it is confirmed.
+                  {t("orderDetails.cancelUntilConfirmed")}
                 </p>
               </div>
 
@@ -525,7 +510,9 @@ function OrderDetails() {
                 className="inline-flex w-fit items-center gap-2 rounded-full border border-black/15 px-5 py-2.5 text-xs font-medium transition hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <XCircle size={15} strokeWidth={1.5} />
-                {cancelling ? "Cancelling..." : "Cancel order"}
+                {cancelling
+                  ? t("orderDetails.cancelling")
+                  : t("orderDetails.cancelOrder")}
               </button>
             </div>
 
@@ -537,9 +524,10 @@ function OrderDetails() {
 
         {isAbaOrder && currentStatus === "PENDING" && (
           <div className="mb-6 rounded-3xl bg-[#f3f1ee] p-5 text-xs leading-5 text-black/55">
-            To cancel an ABA order, please contact us.
+            {t("orderDetails.abaCancelNote")}
           </div>
         )}
+
         {/* =========================
             Main Grid
         ========================= */}
@@ -558,7 +546,7 @@ function OrderDetails() {
                 />
 
                 <p className="text-[10px] uppercase tracking-[0.22em] text-black/40">
-                  Order Items
+                  {t("orders.orderItems")}
                 </p>
               </div>
             </div>
@@ -583,7 +571,7 @@ function OrderDetails() {
                         }
                         alt={
                           item.product.name ||
-                          "Product"
+                          t("orders.product")
                         }
                         className="h-20 w-20 shrink-0 rounded-2xl object-cover"
                       />
@@ -601,16 +589,16 @@ function OrderDetails() {
                       <div className="min-w-0">
                         <h3 className="truncate text-sm font-medium">
                           {item.product?.name ||
-                            "Product"}
+                            t("orders.product")}
                         </h3>
 
                         <p className="mt-1 text-xs text-black/40">
-                          Quantity:{" "}
+                          {t("orders.quantity")}:{" "}
                           {item.quantity}
                         </p>
 
                         <p className="mt-1 text-xs text-black/40">
-                          Unit price: $
+                          {t("orderDetails.unitPrice")}: $
                           {Number(
                             item.price
                           ).toFixed(2)}
@@ -633,11 +621,11 @@ function OrderDetails() {
           ========================= */}
 
           <aside className="space-y-6">
-                       {/* Total */}
+            {/* Total */}
 
             <div className="rounded-3xl border border-black/10 bg-white p-6 sm:p-7">
               <p className="text-[10px] uppercase tracking-[0.22em] text-black/40">
-                Order Total
+                {t("orderDetails.orderTotal")}
               </p>
 
               <p className="mt-3 font-serif text-4xl">
@@ -646,7 +634,9 @@ function OrderDetails() {
 
               <div className="mt-6 border-t border-black/10 pt-5">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-black/45">Items</span>
+                  <span className="text-black/45">
+                    {t("orderDetails.items")}
+                  </span>
 
                   <span>
                     {order.items?.reduce(
@@ -657,29 +647,41 @@ function OrderDetails() {
                 </div>
 
                 <div className="mt-3 flex items-center justify-between text-sm">
-                  <span className="text-black/45">Status</span>
+                  <span className="text-black/45">
+                    {t("orderDetails.status")}
+                  </span>
 
                   <span className="text-xs uppercase tracking-wider">
-                    {order.status}
+                    {statusText}
                   </span>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between text-sm">
-                  <span className="text-black/45">Subtotal</span>
+                  <span className="text-black/45">
+                    {t("cart.subtotal")}
+                  </span>
                   <span>${itemsTotal.toFixed(2)}</span>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between text-sm">
-                  <span className="text-black/45">Shipping</span>
+                  <span className="text-black/45">
+                    {t("cart.shipping")}
+                  </span>
                   <span>
-                    {shippingFee === 0 ? "Free" : `$${shippingFee.toFixed(2)}`}
+                    {shippingFee === 0
+                      ? t("orders.free")
+                      : `$${shippingFee.toFixed(2)}`}
                   </span>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between text-sm">
-                  <span className="text-black/45">Payment</span>
+                  <span className="text-black/45">
+                    {t("orders.payment")}
+                  </span>
                   <span className="text-xs uppercase tracking-wider">
-                    {order.paymentMethod === "ABA" ? "ABA QR" : "Cash on delivery"}
+                    {order.paymentMethod === "ABA"
+                      ? t("checkout.abaTitle")
+                      : t("checkout.codTitle")}
                   </span>
                 </div>
               </div>
@@ -695,14 +697,14 @@ function OrderDetails() {
                 />
 
                 <p className="text-[10px] uppercase tracking-[0.22em] text-black/40">
-                  Shipping Information
+                  {t("orders.shippingInfo")}
                 </p>
               </div>
 
               <div className="mt-5">
                 <p className="text-sm leading-6 text-black/65">
                   {order.shippingAddress ||
-                    "No shipping address"}
+                    t("orderDetails.noShippingAddress")}
                 </p>
 
                 {order.phone && (
@@ -730,14 +732,14 @@ function OrderDetails() {
                 />
 
                 <p className="text-[10px] uppercase tracking-[0.22em] text-black/40">
-                  Order Information
+                  {t("orderDetails.orderInformation")}
                 </p>
               </div>
 
               <div className="mt-5 space-y-4">
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-sm text-black/45">
-                    Order ID
+                    {t("orderDetails.orderId")}
                   </span>
 
                   <span className="text-sm font-medium">
@@ -747,7 +749,7 @@ function OrderDetails() {
 
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-sm text-black/45">
-                    Date
+                    {t("orderDetails.date")}
                   </span>
 
                   <span className="text-sm font-medium">
@@ -760,7 +762,7 @@ function OrderDetails() {
                 {order.updatedAt && (
                   <div className="flex items-center justify-between gap-4">
                     <span className="text-sm text-black/45">
-                      Updated
+                      {t("orderDetails.updated")}
                     </span>
 
                     <span className="text-sm font-medium">
@@ -787,8 +789,7 @@ function OrderDetails() {
           </p>
 
           <p className="text-xs text-cream/70">
-            © {new Date().getFullYear()} Chiro.
-            All rights reserved.
+            © {new Date().getFullYear()} Chiro. {t("footer.rights")}
           </p>
         </div>
       </footer>

@@ -1,10 +1,13 @@
 import { Menu, Search, UserRound } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface AdminHeaderProps {
   onMenuClick: () => void;
 }
 
 const AdminHeader = ({ onMenuClick }: AdminHeaderProps) => {
+  const { t } = useTranslation();
+
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-cream/95 text-espresso backdrop-blur">
       <div className="flex h-20 items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -53,11 +56,11 @@ const AdminHeader = ({ onMenuClick }: AdminHeaderProps) => {
 
             <div className="hidden text-left sm:block">
               <p className="text-xs font-medium text-espresso">
-                Admin
+                {t("admin.header.admin")}
               </p>
 
               <p className="text-[10px] text-muted">
-                Administrator
+                {t("admin.header.administrator")}
               </p>
             </div>
           </button>
