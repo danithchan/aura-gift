@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,11 +12,13 @@ import {
 import { login } from "../api/auth.api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+
 function AdminLogin() {
+  const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-const { showToast } = useToast();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   // IMPORTANT:
@@ -25,40 +28,39 @@ const { showToast } = useToast();
   // ==========================================
   // ADMIN LOGIN
   // ==========================================
-const handleLogin = async (e: React.FormEvent) => {
-  e.preventDefault();
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
 
-  if (!email || !password) {
-    showToast("Please enter your admin email and password.", "error");
-    return;
-  }
-
-  try {
-    setLoading(true);
-
-    const data = await login(email, password);
-
-    if (data.user.role !== "ADMIN") {
-      showToast("Access denied. Admin account required.", "error");
+    if (!email || !password) {
+      showToast(t("adminLogin.toastEnterCredentials"), "error");
       return;
     }
 
-    loginAdmin(data.token, data.user);
+    try {
+      setLoading(true);
 
-    showToast("Admin login successful.");
+      const data = await login(email, password);
 
-    navigate("/admin", { replace: true });
-  } catch (error: any) {
-    console.error("Admin login error:", error);
-    showToast(
-      error?.response?.data?.message ||
-        "Admin login failed. Please check your email and password.",
-      "error"
-    );
-  } finally {
-    setLoading(false);
-  }
-};
+      if (data.user.role !== "ADMIN") {
+        showToast(t("adminLogin.toastAccessDenied"), "error");
+        return;
+      }
+
+      loginAdmin(data.token, data.user);
+
+      showToast(t("adminLogin.toastSuccess"));
+
+      navigate("/admin", { replace: true });
+    } catch (error: any) {
+      console.error("Admin login error:", error);
+      showToast(
+        error?.response?.data?.message || t("adminLogin.toastFailed"),
+        "error"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-cream text-black">
@@ -73,7 +75,7 @@ const handleLogin = async (e: React.FormEvent) => {
             className="flex items-center gap-2 text-sm text-espresso transition hover:text-black/50"
           >
             <ArrowLeft size={16} strokeWidth={1.5} />
-            Back to shop
+            {t("auth.login.backToShop")}
           </Link>
 
           {/* Logo */}
@@ -110,20 +112,19 @@ const handleLogin = async (e: React.FormEvent) => {
 
               {/* Small Label */}
               <p className="mt-8 text-[10px] uppercase tracking-[0.3em] text-white/40">
-                Chiro Administration
+                {t("adminLogin.administration")}
               </p>
 
               {/* Heading */}
               <h1 className="mt-4 max-w-md font-serif text-5xl leading-tight">
-                Manage your shop,
+                {t("adminLogin.headingLine1")}
                 <br />
-                beautifully.
+                {t("adminLogin.headingLine2")}
               </h1>
 
               {/* Description */}
               <p className="mt-6 max-w-sm text-sm leading-7 text-white/50">
-                Manage products, orders, customers, promotions, categories,
-                and your chiro store from one place.
+                {t("adminLogin.description")}
               </p>
             </div>
 
@@ -132,7 +133,7 @@ const handleLogin = async (e: React.FormEvent) => {
               <div className="h-px w-full bg-white/10" />
 
               <p className="mt-5 text-xs text-white/35">
-                Authorized administrators only.
+                {t("adminLogin.authorizedOnly")}
               </p>
             </div>
           </div>
@@ -145,15 +146,15 @@ const handleLogin = async (e: React.FormEvent) => {
               {/* HEADER */}
               <div>
                 <p className="text-[10px] uppercase tracking-[0.3em] text-black/40">
-                  Admin Portal
+                  {t("adminLogin.portal")}
                 </p>
 
                 <h2 className="mt-3 font-serif text-4xl sm:text-5xl">
-                  Welcome back
+                  {t("adminLogin.welcomeBack")}
                 </h2>
 
                 <p className="mt-4 text-sm leading-6 text-black/50">
-                  Sign in to manage your Chiro store.
+                  {t("adminLogin.signInText")}
                 </p>
               </div>
 
@@ -165,7 +166,7 @@ const handleLogin = async (e: React.FormEvent) => {
                     htmlFor="admin-email"
                     className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-black/60"
                   >
-                    Admin Email
+                    {t("adminLogin.emailLabel")}
                   </label>
 
                   <div className="relative">
@@ -180,7 +181,7 @@ const handleLogin = async (e: React.FormEvent) => {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Enter admin email"
+                      placeholder={t("adminLogin.emailPlaceholder")}
                       autoComplete="email"
                       disabled={loading}
                       className="w-full rounded-2xl border border-black/10 bg-[#faf9f7] py-3.5 pl-11 pr-4 text-sm outline-none transition placeholder:text-black/30 focus:border-black/40 focus:bg-white disabled:cursor-not-allowed disabled:opacity-60"
@@ -194,7 +195,7 @@ const handleLogin = async (e: React.FormEvent) => {
                     htmlFor="admin-password"
                     className="mb-2 block text-xs font-medium uppercase tracking-[0.15em] text-black/60"
                   >
-                    Password
+                    {t("auth.login.password")}
                   </label>
 
                   <div className="relative">
@@ -209,7 +210,7 @@ const handleLogin = async (e: React.FormEvent) => {
                       type="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter admin password"
+                      placeholder={t("adminLogin.passwordPlaceholder")}
                       autoComplete="current-password"
                       disabled={loading}
                       className="w-full rounded-2xl border border-black/10 bg-[#faf9f7] py-3.5 pl-11 pr-4 text-sm outline-none transition placeholder:text-black/30 focus:border-black/40 focus:bg-white disabled:cursor-not-allowed disabled:opacity-60"
@@ -224,7 +225,9 @@ const handleLogin = async (e: React.FormEvent) => {
                   className="group flex w-full items-center justify-between rounded-full bg-espresso px-5 py-4 text-sm font-medium text-white transition hover:bg-winter/80 hover:text-espresso disabled:cursor-not-allowed disabled:bg-black/30"
                 >
                   <span>
-                    {loading ? "Signing in..." : "Admin Sign In"}
+                    {loading
+                      ? t("auth.login.signingIn")
+                      : t("adminLogin.signIn")}
                   </span>
 
                   <ArrowRight
@@ -238,39 +241,40 @@ const handleLogin = async (e: React.FormEvent) => {
               {/* CUSTOMER LOGIN */}
               <div className="mt-8 border-t border-black/10 pt-6 text-center">
                 <p className="text-sm text-black/45">
-                  Are you a customer?
+                  {t("adminLogin.areYouCustomer")}
                 </p>
 
                 <Link
                   to="/login"
                   className="mt-2 inline-block text-sm font-medium text-black underline decoration-black/20 underline-offset-4 transition hover:decoration-black"
                 >
-                  Customer Login
+                  {t("adminLogin.customerLogin")}
                 </Link>
               </div>
 
               {/* SECURITY NOTE */}
               <div className="mt-8 rounded-2xl bg-[#f3f1ee] px-5 py-4">
                 <p className="text-center text-xs leading-5 text-black/45">
-                  This area is restricted to authorized Chiro
-                  administrators.
+                  {t("adminLogin.restrictedNote")}
                 </p>
               </div>
             </div>
           </div>
         </div>
-      </main> 
+      </main>
+
       {/* FOOTER */}
       <footer className="border-t border-black/10 bg-espresso px-6 py-7">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 sm:flex-row text-center text-cream">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 text-center text-cream sm:flex-row">
           <p className="font-serif text-lg">chiro</p>
 
           <p className="text-xs text-cream">
-            © {new Date().getFullYear()} Chiro. All rights reserved.
+            © {new Date().getFullYear()} Chiro. {t("footer.rights")}
           </p>
         </div>
       </footer>
     </div>
   );
 }
+
 export default AdminLogin;

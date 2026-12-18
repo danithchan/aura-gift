@@ -376,5 +376,26 @@
   "orderId": "Order ID",
   "date": "Date",
   "updated": "Updated"
+},
+"adminLogin": {
+  "toastEnterCredentials": "Please enter your admin email and password.",
+  "toastAccessDenied": "Access denied. Admin account required.",
+  "toastSuccess": "Admin login successful.",
+  "toastFailed": "Admin login failed. Please check your email and password.",
+  "administration": "Chiro Administration",
+  "headingLine1": "Manage your shop,",
+  "headingLine2": "beautifully.",
+  "description": "Manage products, orders, customers, promotions, categories, and your chiro store from one place.",
+  "authorizedOnly": "Authorized administrators only.",
+  "portal": "Admin Portal",
+  "welcomeBack": "Welcome back",
+  "signInText": "Sign in to manage your Chiro store.",
+  "emailLabel": "Admin Email",
+  "emailPlaceholder": "Enter admin email",
+  "passwordPlaceholder": "Enter admin password",
+  "signIn": "Admin Sign In",
+  "areYouCustomer": "Are you a customer?",
+  "customerLogin": "Customer Login",
+  "restrictedNote": "This area is restricted to authorized Chiro administrators."
 }
 }

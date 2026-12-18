@@ -3,6 +3,7 @@ import {
   BrowserRouter,
   Routes,
   Route,
+  Navigate,
 } from "react-router-dom";
 
 const Home = lazy(() => import("./pages/Home"));
@@ -44,127 +45,60 @@ function App() {
           </div>
         }
       >
-          <Routes>
+        <Routes>
+          {/* ==================== */}
+          {/* Customer Routes       */}
+          {/* ==================== */}
 
-            {/* ==================== */}
-            {/* Customer Routes       */}
-            {/* ==================== */}
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/products/:id" element={<ProductDetails />} />
+          <Route path="/promotions" element={<PromotionsPage />} />
 
-            <Route
-              path="/"
-              element={<Home />}
-            />
+          {/* ==================== */}
+          {/* Protected Customer    */}
+          {/* ==================== */}
 
-            <Route
-              path="/login"
-              element={<Login />}
-            />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/favorites" element={<Favorites />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/checkout" element={<Checkout />} />
+            
+            {/* បន្ថែម route /orders ដែល redirect ទៅ /my-orders */}
+            <Route path="/orders" element={<Navigate to="/my-orders" replace />} />
+            
+            <Route path="/my-orders" element={<MyOrders />} />
+            <Route path="/orders/:id" element={<OrderDetails />} />
+          </Route>
 
-            <Route
-              path="/register"
-              element={<Register />}
-            />
+          {/* ==================== */}
+          {/* Admin Login           */}
+          {/* ==================== */}
 
-            <Route
-              path="/products/:id"
-              element={<ProductDetails />}
-            />
-                                 <Route path="/promotions" element={<PromotionsPage />} />
-            {/* ==================== */}
-            {/* Protected Customer    */}
-            {/* ==================== */}
+          <Route path="/admin/login" element={<AdminLogin />} />
 
-            <Route
-              element={<ProtectedRoute />}
-            >
-                 <Route path="/favorites" element={<Favorites />} />
-              <Route
-                path="/profile"
-                element={<Profile />}
-              />
+          {/* ==================== */}
+          {/* Protected Admin       */}
+          {/* ==================== */}
 
-              <Route
-                path="/cart"
-                element={<Cart />}
-              />
-
-              <Route
-                path="/checkout"
-                element={<Checkout />}
-              />
-
-              <Route
-                path="/my-orders"
-                element={<MyOrders />}
-              />
-
-              <Route
-                path="/orders/:id"
-                element={<OrderDetails />}
-              />
+          <Route element={<AdminProtectedRoute />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<Dashboard />} />
+              <Route path="promotions" element={<Promotions />} />
+              <Route path="hero" element={<HeroImages />} />
+              <Route path="poster" element={<AdminPoster />} />
+              <Route path="orders" element={<AdminOrders />} />
+              <Route path="products" element={<Products />} />
+              <Route path="categories" element={<Categories />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="users" element={<Users />} />
             </Route>
-            {/* ==================== */}
-{/* Admin Login           */}
-{/* ==================== */}
-
-<Route
-  path="/admin/login"
-  element={<AdminLogin />}
-/>
-            {/* ==================== */}
-            {/* Protected Admin       */}
-            {/* ==================== */}
-
-            <Route
-              element={<AdminProtectedRoute />}
-            >
-              <Route
-                path="/admin"
-                element={<AdminLayout />}
-              >
-                <Route
-                  index
-                  element={<Dashboard />}
-                />
-
-                <Route
-                  path="promotions"
-                  element={<Promotions />}
-                />
-                <Route
-  path="hero"
-  element={<HeroImages />}
-/>
-<Route path="poster" element={<AdminPoster />} />
-                <Route
-                  path="orders"
-                  element={<AdminOrders />}
-                />
-
-                <Route
-                  path="products"
-                  element={<Products />}
-                />
-
-                <Route
-                  path="categories"
-                  element={<Categories />}
-                />
-
-                <Route
-                  path="settings"
-                  element={<Settings />}
-                />
-
-                <Route
-                  path="users"
-                  element={<Users />}
-                />
-              </Route>
-            </Route>
-          </Routes>
+          </Route>
+        </Routes>
       </Suspense>
-       <PromoPopup />
+      <PromoPopup />
     </BrowserRouter>
   );
 }
