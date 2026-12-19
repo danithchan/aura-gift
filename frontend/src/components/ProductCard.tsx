@@ -22,9 +22,11 @@ interface ProductCardProps {
   };
   // Optional promotion text such as "15%" (shows a badge and the old price)
   discount?: string | null;
+  // Shows a "New" badge
+  isNew?: boolean;
 }
 
-function ProductCard({ product, discount }: ProductCardProps) {
+function ProductCard({ product, discount, isNew }: ProductCardProps) {
   const [loading, setLoading] = useState(false);
 
   const { t } = useTranslation();
@@ -142,6 +144,12 @@ function ProductCard({ product, discount }: ProductCardProps) {
 
       {/* Badges (top-left) */}
       <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1.5 sm:left-3 sm:top-3">
+        {isNew && (
+          <span className="rounded-full bg-cream/90 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-espresso backdrop-blur sm:text-[10px]">
+            {t("productCard.new")}
+          </span>
+        )}
+
         {!isInStock && (
           <span className="rounded-full bg-red-800 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-white sm:text-[10px]">
             {t("favorites.soldOut")}

@@ -11,7 +11,7 @@ import Navbar from "../components/Navbar";
 import ProductCard from "../components/ProductCard";
 import PromotionSection from "../components/PromotionSection";
 import "./Home.css";
-
+import NewArrivals from "../components/NewArrivals";
 const SLIDE_INTERVAL = 5000;
 const MOBILE_ROW_SIZE = 5;
 
@@ -314,7 +314,9 @@ function Home() {
           </div>
         </section>
       )}
-
+<div className="home-reveal">
+  <NewArrivals products={products} loading={loading} />
+</div>
       {/* =========================
           PROMOTIONS
       ========================= */}

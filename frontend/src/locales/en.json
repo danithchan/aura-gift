@@ -29,7 +29,12 @@
     "tryAgain": "Try again",
     "noGiftsTitle": "No gifts found",
     "noGiftsText": "Try another search or category.",
-    "showAll": "Show all gifts"
+    "newArrivalsEyebrow": "Just in",
+"newArrivals": "New Arrivals",
+"newArrivalsText": "Our latest gifts, freshly added.",
+"newBadge": "New",
+"viewAll": "View all",
+"addToCart": "Add to Cart"
   },
   "footer": {
     "tagline": "Sharing Love and Creating Memories >.<",
@@ -398,4 +403,5 @@
   "customerLogin": "Customer Login",
   "restrictedNote": "This area is restricted to authorized Chiro administrators."
 }
+
 }
