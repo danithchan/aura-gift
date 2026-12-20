@@ -12,6 +12,7 @@ import ProductCard from "../components/ProductCard";
 import PromotionSection from "../components/PromotionSection";
 import "./Home.css";
 import NewArrivals from "../components/NewArrivals";
+import { translateCategory } from "../utils/categoryTranslation";
 const SLIDE_INTERVAL = 5000;
 const MOBILE_ROW_SIZE = 5;
 
@@ -206,11 +207,7 @@ function Home() {
       (category) => category.id === selectedCategory
     )?.name;
 
-    return name
-      ? t(`categories.${name}`, {
-          defaultValue: name,
-        })
-      : null;
+    return name ? translateCategory(name, t) : null;
   })();
 
   const clearFilters = () => {

@@ -20,6 +20,7 @@ import {
 } from "../api/cart.api";
 import { useToast } from "../context/ToastContext";
 import { useCart, type CartData } from "../context/CartContext";
+import { translateCategory } from "../utils/categoryTranslation";
 import {
   FREE_SHIPPING_THRESHOLD,
   SHIPPING_FEES,
@@ -533,11 +534,7 @@ const { showToast } = useToast();
                         <div className="min-w-0">
                           {product.category && (
                             <p className="mb-1 text-[8px] font-semibold uppercase tracking-[0.18em] text-black/30">
-                              {
-                                product
-                                  .category
-                                  .name
-                              }
+                              {translateCategory(product.category.name, t)}
                             </p>
                           )}
 

@@ -22,6 +22,7 @@ import { useToast } from "../context/ToastContext";
 import { usePromotions } from "../context/PromotionContext";
 import Navbar from "../components/Navbar";
 import { getDiscountPercent, getDiscountedPrice } from "../utils/promotion";
+import { translateCategory } from "../utils/categoryTranslation";
 
 function ProductDetails() {
   const { t } = useTranslation();
@@ -202,7 +203,8 @@ function ProductDetails() {
   const percent = getDiscountPercent(activeDiscount);
   const finalPrice = getDiscountedPrice(originalPrice, activeDiscount);
   const hasDiscount = percent > 0 && finalPrice < originalPrice;
-  const categoryName: string | undefined = product.category?.name;
+  const rawCategoryName = product.category?.name;
+  const categoryName = translateCategory(rawCategoryName, t);
 
   // =========================
   // ACTION BLOCK (used on desktop + mobile bar)

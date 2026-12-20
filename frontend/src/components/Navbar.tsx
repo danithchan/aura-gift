@@ -20,6 +20,7 @@ import { getCategories, type Category } from "../api/category.api";
 import { useTranslation } from "react-i18next";
 import LanguageDropdown from "./LanguageDropdown";
 import LanguageSwitch from "./LanguageSwitch";
+import { translateCategory } from "../utils/categoryTranslation";
 
 const POPULAR_SEARCHES = [
   "Birthday",
@@ -481,11 +482,9 @@ function Navbar() {
                     onClick={() => goToCategory(category.id)}
                     className="group flex items-center justify-between border-b border-line py-4 text-left transition-all duration-300 hover:border-espresso/40"
                   >
-                    <span className="font-serif text-xl text-espresso transition-all duration-300 group-hover:translate-x-1 group-hover:text-espresso/70">
-                     {t(`categories.${category.name}`, {
-                        defaultValue: category.name,
-                      })}
-                    </span>
+                     <span className="font-serif text-xl text-espresso transition-all duration-300 group-hover:translate-x-1 group-hover:text-espresso/70">
+                       {translateCategory(category.name, t)}
+                     </span>
                     <ArrowRight
                       size={16}
                       strokeWidth={1.8}
@@ -522,9 +521,9 @@ function Navbar() {
                   {t("nav.onOrdersOver")}
                 </p>
 
-                <p className="mt-8 mask-linear-from-neutral text-6xl font-medium italic text-cream">
-                  50$
-                </p>
+                 <p className="mt-8 mask-linear-from-neutral text-6xl font-medium italic text-cream">
+                   $50
+                 </p>
               </div>
 
               <button
@@ -633,9 +632,7 @@ function Navbar() {
                     onClick={() => goToCategory(category.id)}
                     className={menuItemClass}
                   >
-                    {t(`categories.${category.name}`, {
-                      defaultValue: category.name,
-                    })}
+                    {translateCategory(category.name, t)}
                   </button>
                 ))}
 
