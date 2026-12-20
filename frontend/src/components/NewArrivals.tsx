@@ -399,5 +399,4 @@ function NewArrivals({ products, loading }: NewArrivalsProps) {
     </section>
   );
 }
-
 export default NewArrivals;
