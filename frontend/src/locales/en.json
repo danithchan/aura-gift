@@ -18,6 +18,16 @@
     "freeDelivery": "Free delivery",
     "onOrdersOver": "On orders over"
   },
+    "categories": {
+    "Jewelry & Accessories": "Jewelry & Accessories",
+    "Gifts for Him": "Gifts for Him",
+    "Gifts for Her": "Gifts for Her",
+    "Holiday Gift": "Holiday Gift",
+    "Holiday Gifts": "Holiday Gifts",
+    "Personalized Gifts": "Personalized Gifts",
+    "Anniversary Gifts": "Anniversary Gifts",
+    "Birthday Gifts": "Birthday Gifts"
+  },
   "home": {
     "eyebrow": "Every Gift Begins with Love.",
     "popularGifts": "Popular Gifts",

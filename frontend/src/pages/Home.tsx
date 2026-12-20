@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { getCategories, type Category } from "../api/category.api";
 import { getProducts, type Product } from "../api/product.api";
 import { getHeroImages } from "../api/heroImage.api";
-import { translateCategory } from "../utils/category";
+
 import Navbar from "../components/Navbar";
 import ProductCard from "../components/ProductCard";
 import PromotionSection from "../components/PromotionSection";
@@ -205,7 +205,12 @@ function Home() {
     const name = categories.find(
       (category) => category.id === selectedCategory
     )?.name;
-    return name ? translateCategory(name, isKm) : null;
+
+    return name
+      ? t(`categories.${name}`, {
+          defaultValue: name,
+        })
+      : null;
   })();
 
   const clearFilters = () => {

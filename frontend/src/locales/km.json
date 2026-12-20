@@ -18,6 +18,16 @@
     "freeDelivery": "ដឹកជញ្ជូនឥតគិតថ្លៃ",
     "onOrdersOver": "សម្រាប់ការកុម្ម៉ង់លើស"
   },
+  "categories": {
+  "Jewelry & Accessories": "គ្រឿងអលង្ការ និងគ្រឿងលម្អ",
+  "Gifts for Him": "កាដូសម្រាប់បុរស",
+  "Gifts for Her": "កាដូសម្រាប់ស្ត្រី",
+  "Holiday Gift": "កាដូថ្ងៃបុណ្យផ្សេងៗ",
+  "Holiday Gifts": "កាដូថ្ងៃបុណ្យផ្សេងៗ",
+  "Personalized Gifts": "កាដូផ្ទាល់ខ្លួន",
+  "Anniversary Gifts": "កាដូខួបនៃក្ដីស្រឡាញ់",
+  "Birthday Gifts": "កាដូថ្ងៃកំណើត"
+},
   "home": {
     "eyebrow": "ផ្ញើក្តីស្រឡាញ់តាមរយៈកាដូតូចៗ",
     "popularGifts": "កាដូពេញនិយម",

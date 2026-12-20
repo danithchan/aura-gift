@@ -17,7 +17,6 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useFavorite } from "../context/FavoriteContext";
 import { getCategories, type Category } from "../api/category.api";
-import { translateCategory } from "../utils/category";
 import { useTranslation } from "react-i18next";
 import LanguageDropdown from "./LanguageDropdown";
 import LanguageSwitch from "./LanguageSwitch";
@@ -31,8 +30,7 @@ const POPULAR_SEARCHES = [
 ];
 
 function Navbar() {
-  const { t, i18n } = useTranslation();
-  const isKm = i18n.language?.startsWith("km") ?? false;
+  const { t } = useTranslation();
 
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isShopOpen, setIsShopOpen] = useState(false);
@@ -484,7 +482,9 @@ function Navbar() {
                     className="group flex items-center justify-between border-b border-line py-4 text-left transition-all duration-300 hover:border-espresso/40"
                   >
                     <span className="font-serif text-xl text-espresso transition-all duration-300 group-hover:translate-x-1 group-hover:text-espresso/70">
-                      {translateCategory(category.name, isKm)}
+                     {t(`categories.${category.name}`, {
+                        defaultValue: category.name,
+                      })}
                     </span>
                     <ArrowRight
                       size={16}
@@ -633,7 +633,9 @@ function Navbar() {
                     onClick={() => goToCategory(category.id)}
                     className={menuItemClass}
                   >
-                    {translateCategory(category.name, isKm)}
+                    {t(`categories.${category.name}`, {
+                      defaultValue: category.name,
+                    })}
                   </button>
                 ))}
 
